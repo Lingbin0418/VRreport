@@ -165,5 +165,6 @@ Content/
 - 箭半路擦過別的靶 → 只有自己的 TargetActor 會收到 Apply Damage。
 - 箭繞圈打不到 → 提高 Homing Acceleration 或降低速度。
 - VR 掉幀 → 關掉 Lumen，Static 光源＋Build Lighting；靶用自發光材質；Hub 只留一個 Directional Light。
+- 凝視傳送點（BP_GazeTeleportPad）要**離牆至少 100 cm**，而且站在上面時要能**直接看到所有可凝視的目標**（中間不能有方塊等物件擋住）。否則傳送後攝影機貼著牆，凝視射線一出發就打到牆，進度條不會出現（Step 2.10，L_GazeTest）。之後做村莊主地圖 L_Hub 也要遵守。
 - 凝視線和射箭都看攝影機：Hub 的 TimeBasedGaze 只對 BP_InteractiveBase 有反應，不會干擾射箭的 BP_Target。
 - 組員 UE 版本不同會打不開檔案 → 全組固定 5.8.4。
