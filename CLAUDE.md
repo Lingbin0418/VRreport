@@ -74,7 +74,7 @@ Content/
 | 資產 | 內容 |
 |---|---|
 | `AC_LockOn` | 錐形範圍判斷、停留計時（DwellTargets＋DwellValues 平行陣列）、LockedTargets、StartAim／UpdateLock／Release、SpawnArrow／FireArrows |
-| `BP_Arrow` | CollisionSphere（Projectile、只 Overlap WorldDynamic）、ProjectileMovement 追蹤；碰到自己的 TargetActor（或直線箭碰到任何東西）就 Apply Damage 後銷毀 |
+| `BP_Arrow` | CollisionSphere（Projectile、只 Overlap WorldDynamic）、ProjectileMovement 追蹤；碰到自己的 TargetActor（或直線箭碰到第一個 BP_Target，Step 3.1）就 Apply Damage 後銷毀 |
 | `BP_Target` | 全息方塊靶，M_Hologram 自發光材質；SetLocked 變藍；Event AnyDamage → Shatter（bShattered 防重複） |
 | `M_Hologram`、`MI_Hologram_Default`、`MI_Hologram_Arrow` | Unlit，EmissiveColor × EmissiveStrength（**自製材質，可列加分**） |
 | `WBP_Crosshair` | 畫面中央白點（VR 版改用世界空間準心或不用） |
@@ -83,15 +83,16 @@ Content/
 ### 射箭核心規格（保持不變）
 
 1. 按住（IA_Draw Started）→ `StartAim`。
-2. 每幀對每個 BP_Target：`Dot(Normalize(TargetLoc − AimLoc), AimForward) ≥ Cos(LockAngle)` 且距離 ≤ LockRange，就累計停留時間；離開範圍歸零。
+2. 每幀對每個 BP_Target：`Dot(Normalize(TargetLoc − AimLoc), AimForward) ≥ Cos(Min(LockAngle, Atan2(LockRadius, 距離)))` 且距離 ≤ LockRange，就累計停留時間；離開範圍歸零。（判定範圍是「視線旁 LockRadius 公分內」，遠處的靶要一個一個掃，Step 3.2）
 3. 停留 ≥ LockDwell 就上鎖（變藍），最多 MaxLocks 個，每靶只鎖一次。
 4. 放開（IA_Draw Completed）→ `Release`：每個鎖定的靶各生成一支追蹤箭；沒鎖到就直線射一支。
 5. 命中 → Apply Damage → 靶 Shatter → 通知 GameMode 加分。
 
 | 變數 | 起始值 | 所在 |
 |---|---|---|
-| LockAngle | 12 度 | AC_LockOn |
-| LockDwell | 0.15 秒 | AC_LockOn |
+| LockAngle | 12 度（近距離上限） | AC_LockOn |
+| LockRadius | 120 cm（BP_GazePawn 的 LockOn 元件；AC_LockOn 預設 70） | AC_LockOn |
+| LockDwell | 0.05 秒（BP_GazePawn 的 LockOn 元件；AC_LockOn 預設 0.15） | AC_LockOn |
 | MaxLocks | 7 | AC_LockOn |
 | LockRange | 3000 uu | AC_LockOn |
 | Initial / Max Speed | 2500 uu/s | BP_Arrow |
