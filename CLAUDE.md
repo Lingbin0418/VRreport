@@ -158,6 +158,7 @@ Content/
 
 - 共用藍圖（Shared/）同一時間只由一人修改；其他人只動自己的關卡資料夾和 `.umap`。
 - **Fab 場景包很大，不放進 Git**：在 `.gitignore` 排除 Fab 素材的資料夾，每位組員從自己的 Fab 帳號把同一份免費素材加進專案的相同路徑。Git 只存我們自己做的資產。
+- **射箭關卡 L_Range 用 VoxelWinter**（`Content/VoxelWinter/`，已在 `.gitignore`）：打開 `Content/Archery/Maps/L_Range.umap` 前，先從自己的 Fab 帳號把 VoxelWinter 加進專案，路徑必須是 `Content/VoxelWinter/`，否則地圖會缺模型。L_Range 的擺設由本人負責，其他人不要改這張地圖。
 
 ## 已知陷阱
 
