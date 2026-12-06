@@ -167,5 +167,6 @@ Content/
 - 箭繞圈打不到 → 提高 Homing Acceleration 或降低速度。
 - VR 掉幀 → 關掉 Lumen，Static 光源＋Build Lighting；靶用自發光材質；Hub 只留一個 Directional Light。
 - 凝視傳送點（BP_GazeTeleportPad）要**離牆至少 100 cm**，而且站在上面時要能**直接看到所有可凝視的目標**（中間不能有方塊等物件擋住）。否則傳送後攝影機貼著牆，凝視射線一出發就打到牆，進度條不會出現（Step 2.10，L_GazeTest）。之後做村莊主地圖 L_Hub 也要遵守。
+- **Fab 模型的簡化碰撞會擋凝視**：Fab 的建築（例如 VoxelWinter 的 BP_Watchtower）常用一個大方盒當簡化碰撞（Simple Collision），把整個塔頂或屋內包住。玩家站在裡面時，凝視射線一出發就打到它，進度條不會出現；直線箭也會先碰到它。解法：LineTraceForward 的 Line Trace By Channel 勾 **Trace Complex**（Step 3.7，改用模型實際表面判定，真的牆仍會擋）；箭只對 BP_Target 起反應（Step 3.1）。用 MCP 的 `trace_world` 檢查時要注意它固定用 Trace Complex，會顯示「沒擋到」。
 - 凝視線和射箭都看攝影機：Hub 的 TimeBasedGaze 只對 BP_InteractiveBase 有反應，不會干擾射箭的 BP_Target。
 - 組員 UE 版本不同會打不開檔案 → 全組固定 5.8.4。
