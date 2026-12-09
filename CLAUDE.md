@@ -92,7 +92,7 @@ Content/
 |---|---|---|
 | LockAngle | 12 度（近距離上限） | AC_LockOn |
 | LockRadius | 120 cm（BP_GazePawn 的 LockOn 元件；AC_LockOn 預設 70） | AC_LockOn |
-| LockDwell | 0.05 秒（BP_GazePawn 的 LockOn 元件；AC_LockOn 預設 0.15） | AC_LockOn |
+| LockDwell | 0.3 秒（BP_GazePawn 的 LockOn 元件；AC_LockOn 預設 0.15） | AC_LockOn |
 | MaxLocks | 7 | AC_LockOn |
 | LockRange | 3000 uu | AC_LockOn |
 | Initial / Max Speed | 2500 uu/s | BP_Arrow |
