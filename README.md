@@ -1,0 +1,332 @@
+# 終末地 VR｜期末整合展示版（final-showcase）
+
+> Unreal Engine **5.8**｜Windows｜DX11｜OpenXR｜目標頭顯 **HTC VIVE Cosmos**（透過 SteamVR）
+> 專案檔：`final_exam.uproject`｜預設啟動地圖：`/Game/Maps/L_Hub`
+
+這個分支是全組三個關卡的**最終整合版**。專案以 `hub` 分支（`f1391a3`）為基礎，把 `level1-archery`、Level 2 符文與 `level3-cliff` 三關合併成一個可直接開啟的專案，並完成以下工作：
+
+- 重整資料夾結構，把過深的巢狀路徑改為扁平結構
+- 修正遊戲邏輯
+- 適配 VIVE Cosmos 的按鍵與頭顯追蹤
+- 用自製場景取代缺少的商城素材
+
+**這是一個獨立分支（orphan），沒有和 `main`、`hub`、`level1-archery`、`level3-cliff` 混在一起，那些分支都維持原狀。**
+
+---
+
+## 目錄
+
+1. [遊戲流程一覽](#1-遊戲流程一覽)
+2. [每個關卡放在哪裡（最重要）](#2-每個關卡放在哪裡最重要)
+3. [資料夾結構](#3-資料夾結構)
+4. [第一次開啟專案](#4-第一次開啟專案)
+5. [VIVE Cosmos 實機展示步驟](#5-vive-cosmos-實機展示步驟)
+6. [操作方式總表](#6-操作方式總表)
+7. [各關卡詳細說明](#7-各關卡詳細說明)
+8. [如何替換場景美術（組長必讀）](#8-如何替換場景美術組長必讀)
+9. [自動化驗證](#9-自動化驗證)
+10. [本版修正紀錄](#10-本版修正紀錄)
+11. [已知限制與上台前檢查清單](#11-已知限制與上台前檢查清單)
+12. [常見問題](#12-常見問題)
+
+---
+
+## 1. 遊戲流程一覽
+
+```text
+                         ┌──────────────────────────┐
+                         │  大廳 L_Hub（村莊廣場）  │  ← 遊戲啟動點
+                         │  凝視入口圓點 2 秒進入   │
+                         └──────┬─────┬─────┬───────┘
+                    左前方      │     │中央上方   │ 右前方
+              ┌─────────────────┘     │     └──────────────────┐
+              ▼                       ▼                        ▼
+   ┌────────────────────┐ ┌──────────────────────┐ ┌──────────────────────┐
+   │ 01 RANGE 射箭      │ │ 02 RUNES 符文神殿    │ │ 03 CLIFF 斷崖攀爬    │
+   │ /Game/Maps/L_Range │ │ /Game/Maps/L_Runes   │ │ /Game/Maps/L_Cliff   │
+   │ 60 秒鎖定射擊飛靶  │ │ 射擊符文解開兩道石門 │ │ 鉤爪跳躍登頂、限時   │
+   └─────────┬──────────┘ └──────────┬───────────┘ └──────────┬───────────┘
+             │ 結算後凝視返回門      │ 站上終點傳送板 3 秒    │ 結算後凝視返回門
+             └───────────────────────┴────────────────────────┘
+                                     ▼
+                               回到大廳 L_Hub
+```
+
+三關彼此獨立，玩家可以依任意順序遊玩，每一關結束後都會回到大廳。
+
+---
+
+## 2. 每個關卡放在哪裡（最重要）
+
+所有**地圖**都集中放在 `Content/Maps/`。每一關的**藍圖、材質、音效、UI**則放在以關卡命名的資料夾裡。
+
+| 關卡 | 地圖（Content Browser 路徑） | 關卡專屬資產資料夾 | GameMode／玩家 Pawn | 大廳入口（Actor 名稱與位置） |
+|---|---|---|---|---|
+| **大廳 Hub** | `Content/Maps/L_Hub`，佈景子關卡 `L_Hub_Art` | `Content/Shared/`（共用）、`Content/Environment/Hub/`（佈景） | `BP_GazeGameMode`／`BP_GazePawn` | 出生點 `Start_Hub (0, 0, 10)` |
+| **01 射箭 Range** | `Content/Maps/L_Range`，佈景子關卡 `L_Range_Art` | `Content/Range/` | `BP_RangeGameMode`／`BP_GazePawn` | 大廳**左前方**的 `BP_TravelGate`（Destination = `/Game/Maps/L_Range`） |
+| **02 符文 Runes** | `Content/Maps/L_Runes` | `Content/Runes/`、`Content/Fab/`（埃及神殿素材） | `BP_XRGameMode`／`BP_RunePawn`（自動接管玩家 0） | 大廳**中央上方**的 `BP_TravelGate`（Destination = `/Game/Maps/L_Runes`） |
+| **03 斷崖 Cliff** | `Content/Maps/L_Cliff`（含 `L_Cliff_BuiltData` 光照資料） | `Content/Cliff/`、`Content/LP_RocksandCliffs/`（岩石素材） | 專案預設 `BP_XRGameMode`／XR 範本 VR Pawn；流程由 `BP_CliffManager` 控制 | 大廳**右前方**的 `BP_TravelGate`（Destination = `/Game/Maps/L_Cliff`） |
+
+### 各關「回大廳」的設定位置
+
+如果要修改，請改這些地方：
+
+| 關卡 | 回程物件 | 設定欄位 |
+|---|---|---|
+| 射箭 | `L_Range` 裡右側的 `RETURN` 門（`BP_TravelGate`）＋結算後出現的返回門 | 門的 `Destination`；`BP_RangeGameMode` 的 `HubLevelName` |
+| 符文 | `L_Runes` 裡的終點發光板 `BP_RuneExitPad`（位置約 `-2280, -80, -10`） | `DestinationLevel` |
+| 斷崖 | `L_Cliff` 裡的 `BP_CliffManager`（Actor 名稱 `T3_TrialManager`） | `HubMapName`；重玩路徑在函式 `RetryTrial` |
+
+> 目前所有回程目標都是 `/Game/Maps/L_Hub`，所有入口目標都是 `/Game/Maps/L_Range`、`L_Runes`、`L_Cliff`。如果之後要更改地圖名稱，**請在 UE 的 Content Browser 裡用 Rename**，不要直接在檔案總管改檔名。另外別忘了同步修改上述欄位，以及 `Config/DefaultEngine.ini`、`Config/DefaultGame.ini` 中的地圖路徑。
+
+---
+
+## 3. 資料夾結構
+
+```text
+VR_Showcase/
+├── final_exam.uproject          # 用 UE 5.8 開這個檔
+├── README.md                    # 本說明
+├── Test-Travel.ps1              # 自動測 5 條「大廳 ↔ 關卡」換圖路線
+├── Config/                      # 引擎設定（DX11、OpenXR、預設地圖、打包地圖清單、輸入）
+├── Docs/
+│   ├── Handoff.md               # 組長交接說明（場景替換、實機驗收清單）
+│   ├── QA.md                    # 整合稽核與驗收報告
+│   └── Travel.log.txt           # 自動化測試紀錄
+├── Tools/
+│   └── verify.py                # 全專案自動驗證腳本（見第 9 節）
+└── Content/
+    ├── Maps/                    # ★ 所有地圖
+    │   ├── L_Hub.umap           #   大廳（遊戲邏輯：出生點、三道入口門）
+    │   ├── L_Hub_Art.umap       #   大廳佈景子關卡（自製村莊，可整個替換）
+    │   ├── L_Range.umap         #   第一關射箭（遊戲邏輯：出生點、4 組靶陣、計分板、返回門）
+    │   ├── L_Range_Art.umap     #   第一關佈景子關卡（自製雪地，可整個替換）
+    │   ├── L_Runes.umap         #   第二關符文神殿
+    │   ├── L_Cliff.umap         #   第三關斷崖
+    │   └── L_Cliff_BuiltData.uasset
+    ├── Shared/                  # 全組共用
+    │   ├── BP_GazeGameMode      #   大廳 GameMode
+    │   ├── Gaze/                #   BP_TravelGate（凝視傳送門）、BP_LevelPortal、BP_Timer、WBP_Timer、BP_InteractiveBase
+    │   ├── Player/              #   BP_GazePawn（凝視玩家）、IMC_Gaze、IA_Draw、IA_GazeLook、WBP_Crosshair
+    │   └── Materials/           #   發光、傳送門全息等共用材質
+    ├── Range/                   # 第一關專屬
+    │   ├── Blueprints/          #   BP_RangeGameMode、BP_RangeHUD、BP_Formation、BP_Target、BP_Arrow、AC_LockOn
+    │   ├── Materials/           #   靶與箭的全息材質、鎖定環
+    │   ├── UI/WBP_RangeHUD
+    │   └── Audio/MS_LockPing
+    ├── Runes/                   # 第二關專屬
+    │   ├── Blueprints/          #   BP_RunePawn、BP_RuneManagerZone1/2、BP_RuneZone1/2、BP_RuneTarget、
+    │   │                        #   BP_RuneArrow、BP_HintTablet、BP_TempleDoor、BP_RuneExitPad
+    │   ├── Input/               #   IMC_Runes、IA_RuneDraw、IA_RuneMove、IA_RuneLook、IA_RuneSwitchArrow
+    │   ├── Materials/  UI/WBP_ExitCountdown  Audio/MS_RuneLockPing
+    ├── Cliff/                   # 第三關專屬
+    │   ├── Blueprints/          #   BP_CliffManager、BP_CliffPlatform、BP_CliffMovingPlatform、
+    │   │                        #   BP_CliffVanishPlatform、BP_CliffTrapPlatform、BP_CliffGrappleHook、
+    │   │                        #   BP_CliffGazeRing、BP_CliffReturnPortal、BP_CliffScoreSave
+    │   ├── Materials/           #   卡片風格、鉤爪、消失平台發光等材質
+    │   └── Audio/               #   SFX_Cliff_*（發射、落地、墜落、成功、超時）
+    ├── Environment/             # 自製低面數佈景
+    │   ├── Hub/                 #   SM_Hub_*（村莊）
+    │   ├── Range/               #   SM_Range_*（雪地）
+    │   └── Materials/           #   M_*（15 個佈景材質）
+    ├── Fab/                     # 第二關用的埃及神殿素材（Fab）
+    ├── LP_RocksandCliffs/       # 第三關與大廳外圈用的岩石素材
+    ├── LevelPrototyping/        # UE 原型網格（方塊、球等）
+    ├── XRFramework/             # UE 5.8 VR 範本核心（BP_XRGameMode、VR Pawn、IMC_Weapon_Right…）
+    └── XRMannequins/            # UE 5.8 VR 範本手部模型
+```
+
+**命名規則**：
+
+| 前綴 | 類型 |
+|---|---|
+| `L_` | 地圖 |
+| `BP_` | Blueprint |
+| `AC_` | Actor Component |
+| `WBP_` | Widget |
+| `M_` / `MI_` | 材質／材質實例 |
+| `SM_` | 靜態網格 |
+| `IA_` / `IMC_` | 輸入動作／輸入映射 |
+| `MS_` / `SFX_` | 音效 |
+
+---
+
+## 4. 第一次開啟專案
+
+1. 安裝 **Unreal Engine 5.8**（Epic Games Launcher）。
+2. 取得專案：
+   ```powershell
+   git lfs install
+   git clone -b final-showcase https://github.com/Lingbin0418/VRreport.git VR_Showcase
+   ```
+   `.uasset`／`.umap` 使用 **Git LFS** 儲存，**一定要先安裝 Git LFS**，否則抓下來的會是只有幾百 bytes 的指標檔，UE 會打不開。你也可以改用組長拿到的 ZIP 解壓縮。
+3. 建議把專案放在**路徑短的本機磁碟**，例如 `D:\VR_Showcase`。
+4. 雙擊 `final_exam.uproject`。第一次開啟需要編譯 Shader，大約 5–20 分鐘，視電腦而定，請等右下角進度跑完。
+5. 打開後會自動進入大廳 `L_Hub`。
+
+> 如果出現「需要 Visual C++ 14.50 以上執行階段」：這是 UE 5.8 引擎本身的需求，不是專案的問題。請執行 `UE_5.8\Engine\Extras\Redist\en-us\vc_redist.x64.exe`，然後重開機。
+
+---
+
+## 5. VIVE Cosmos 實機展示步驟
+
+1. **先接頭顯，再開 UE**：VIVE Cosmos 接上電腦後，依序開啟 **VIVE Console → SteamVR**，確認頭顯和左右兩支手把在 SteamVR 視窗裡都顯示為綠色。
+2. **確認 OpenXR Runtime 是 SteamVR**：打開 SteamVR 設定 → OpenXR，按「設為目前 OpenXR Runtime」。
+3. 開啟 `final_exam.uproject`，在上方工具列 **Play** 旁的下拉選單選擇 **VR Preview**。
+4. 戴上頭顯。鏡片中間有配戴感應器，沒戴上（或沒遮住）時，OpenXR 不會把按鍵送進遊戲。
+5. 站在村莊廣場上，轉頭看入口圓點 2 秒即可進入關卡。
+
+> 如果 UE 已經開著才接頭顯，**請重開 UE**，否則不會進入 VR。
+> 沒有頭顯時，直接按一般 **Play** 也能用滑鼠和鍵盤測完整流程（見下表）。
+
+---
+
+## 6. 操作方式總表
+
+VIVE Cosmos 手把在 SteamVR 下會以 OpenXR 的控制器 Profile 送進 UE。專案三組輸入映射（`IMC_Gaze`、`IMC_Runes`、`IMC_Weapon_Right`，優先權 20）已同時綁定以下控制器的**扳機 Click＋Axis**和**左搖桿 2D（含 DeadZone）**：
+
+- Oculus Touch
+- Vive
+- Valve Index
+- Mixed Reality
+- PICO
+
+所以不論 SteamVR 用哪一種相容模式，都能觸發。
+
+| 場景 | VIVE Cosmos | 桌機測試（無頭顯） |
+|---|---|---|
+| 大廳 | 轉頭凝視入口圓點 2 秒（移開視線就歸零） | 滑鼠轉視角凝視 2 秒 |
+| 01 射箭 | **按住右手扳機**→轉頭掃過飛靶鎖定→**放開扳機**射出追蹤箭 | 按住滑鼠左鍵→掃視→放開 |
+| 02 符文 | **左搖桿**往視線方向移動；**按住右扳機**鎖定符文、**放開**射擊 | `WASD` 移動，滑鼠左鍵按住／放開 |
+| 03 斷崖 | 看向**下一塊**岩台上的標記，**按住右扳機 1 秒**丟出鉤爪攀過去（紅色裂紋岩石是陷阱）；左搖桿左右可分段轉向 | 滑鼠對準標記，**按住空白鍵 1 秒**；結算後 `H` 回大廳、`R` 重玩 |
+
+---
+
+## 7. 各關卡詳細說明
+
+### 大廳 Hub｜`Content/Maps/L_Hub`
+
+- **玩法**：玩家站在村莊中央的圓形石磚廣場上，前方約 4.5 公尺處有三道門，分別是 `01 RANGE`、`02 RUNES`、`03 CLIFF`。凝視門中央的發光圓點 2 秒即可進入關卡。
+- **主圖 `L_Hub`**：只放遊戲邏輯，包括出生點 `Start_Hub` 和三個 `BP_TravelGate`（`Content/Shared/Gaze/BP_TravelGate`）。
+- **佈景子關卡 `L_Hub_Art`**：放自製村莊（`Content/Environment/Hub/SM_Hub_*`）和外圈岩山。這個子關卡設為 Always Loaded，可以整個移除替換。
+- **凝視邏輯**：`BP_TravelGate` 每個 Tick 從玩家相機發出視線；對準時累積計時，滿 2 秒就呼叫 `OpenLevel(Destination)`。
+
+### 01 射箭 Range｜`Content/Maps/L_Range`
+
+- **玩法**：一共 60 秒。四組全息飛靶陣（`BP_Formation`）會依序出現，分別在 0、12、24、36 秒，每組 6 個靶。按住扳機時轉頭掃過靶就能鎖定（鎖定環＋提示音），放開扳機會對所有鎖定目標發射追蹤箭。時間到或全部擊破後會結算分數。
+- **核心資產**（`Content/Range/Blueprints/`）：
+  - `BP_RangeGameMode`：計時、計分、結算，以及回大廳的 `HubLevelName`
+  - `AC_LockOn`：鎖定邏輯
+  - `BP_Arrow`：追蹤箭
+  - `BP_Target`：靶
+  - `BP_Formation`：靶陣移動
+  - `BP_RangeHUD` 和 `UI/WBP_RangeHUD`：場景中的 3D 計分倒數看板
+- **主圖 `L_Range`** 放的物件：
+  - `PlayerStart`（約 `-416, -1146, 600`，朝向 Yaw -55°）
+  - `Formation_1_LeftToRight`、`Formation_2_RightToLeft`、`Formation_3_FarToNear`、`Formation_4_Rising`
+  - 計分看板
+  - 右側 `RETURN` 返回門
+- **佈景子關卡 `L_Range_Art`**：自製雪地（`Content/Environment/Range/SM_Range_*`），可整個替換。
+
+### 02 符文 Runes｜`Content/Maps/L_Runes`
+
+- **玩法**：玩家在埃及神殿中移動，依照石板（`BP_HintTablet`）的提示，用鎖定射擊的方式點亮正確的符文（`BP_RuneTarget`）：
+  - 第一區由 `BP_RuneManagerZone1` 和 `BP_RuneZone1` 判定，解開後石門 `BP_TempleDoor` 打開。
+  - 第二區由 `BP_RuneManagerZone2` 和 `BP_RuneZone2` 判定。
+  - 走到終點傳送板 `BP_RuneExitPad`，站滿 3 秒（`WBP_ExitCountdown` 會倒數）就回到大廳。中途離開會取消倒數。
+- **玩家**：`BP_RunePawn` 會自動接管玩家。在 `BeginPlay` 裡判斷 `IsHeadMountedDisplayEnabled`：
+  - 有接頭顯：由頭顯直接控制視角，並設定為眼睛高度。
+  - 沒接頭顯：使用滑鼠視角。
+- **輸入**：`Content/Runes/Input/IMC_Runes`，在 `BeginPlay` 以優先權 20 加入。
+- **素材**：神殿場景使用 `Content/Fab/` 裡的埃及神殿素材。
+
+### 03 斷崖 Cliff｜`Content/Maps/L_Cliff`
+
+- **玩法**：**30 秒**內從起點岩台（`T3_Start_Deck`）用鉤爪（`BP_CliffGrappleHook`）一路攀到山頂岩台（`T3_Goal_Deck`）。看向下一塊平台上的標記（`BP_CliffGazeRing`），**按住扳機 1 秒**丟出鉤爪。路線順序為：起點 → 移動平台 ×2 → 碎裂平台 ×2 → 終點。兩側另有 4 塊紅色裂紋的陷阱岩台。路線上有四種平台：
+  - `BP_CliffPlatform`：一般平台
+  - `BP_CliffMovingPlatform`：移動平台
+  - `BP_CliffVanishPlatform`：會碎裂消失的平台
+  - `BP_CliffTrapPlatform`：陷阱平台
+- **碎板重生規則**：掉落或踩到已經消失的碎板時，`BP_CliffManager.RespawnPlayer` 會**往回找最近一塊仍然存在的平台**，讓玩家重生在那裡。不會重生在碎掉的板子上，也不會多退一格。
+- **結算**：登頂或時間到後會顯示成績（`BP_CliffScoreSave` 負責儲存紀錄），並出現返回門 `BP_CliffReturnPortal`，凝視 2 秒回大廳。
+- **核心**：`BP_CliffManager`（場景中的 Actor 名稱是 `T3_TrialManager`），它的 `RoutePlatforms` 陣列定義了路線順序。
+
+---
+
+## 8. 如何替換場景美術（組長必讀）
+
+原本 `hub` 分支使用的 `Fantastic_Village_Pack`（大廳村莊）和 `VoxelWinter`（第一關雪地）兩套 Fab 素材被 `.gitignore` 排除，所以從 GitHub 下載的版本沒有這兩套素材。本版的處理方式是**用自製低面數佈景代替**，並把佈景放在獨立的子關卡裡，方便日後整個替換：
+
+1. 在 Fab 領取素材並加入專案。兩套都有免費的 Personal 授權，請確認你符合授權條件。
+2. 開啟 `L_Range`（或 `L_Hub`）→ 選單 **Window → Levels** → 在 `L_Range_Art`（或 `L_Hub_Art`）上按右鍵 → **Remove Level**。
+3. 在主圖擺放新的場景，**但不要刪除或移動以下遊戲物件**：
+   - `L_Range`：`PlayerStart`、4 個 `Formation_*`、計分看板、`RETURN` 門。地面高度請保持在 `Z ≈ 500` 左右。
+   - `L_Hub`：`Start_Hub`、三道 `BP_TravelGate`。不要讓建築或樹擋住出生點看向三道門的視線。
+4. 完成後執行 `Test-Travel.ps1`，確認五條路線都還能通過。
+
+詳細步驟請見 [Docs/Handoff.md](Docs/Handoff.md)。
+
+---
+
+## 9. 自動化驗證
+
+在專案根目錄用 PowerShell 執行以下指令（UE 安裝在其他位置時，請修改 `-UE` 參數的路徑）：
+
+```powershell
+# 1) 全專案檢查：資產相依、45 個藍圖編譯、畫面除錯字、輸入綁定、4 張地圖、碎板重生 8 種情境
+& "D:\Epic Games\UE_5.8\Engine\Binaries\Win64\UnrealEditor-Cmd.exe" "$PWD\final_exam.uproject" -run=pythonscript -script="$PWD\Tools\verify.py" -unattended -nullrhi -nosplash
+# 結果寫在 Saved\verify.txt，最後一行應為 VERIFY_ALL_PASS
+
+# 2) 實際遊戲模式換圖測試（5 條路線：大廳→符文、大廳→斷崖→超時回大廳、大廳→射箭→結算回大廳、符文終點板→大廳、射箭側門→大廳）
+.\Test-Travel.ps1 -UE "D:\Epic Games\UE_5.8\Engine\Binaries\Win64\UnrealEditor-Cmd.exe"
+```
+
+最近一次結果記錄在 [Docs/Travel.log.txt](Docs/Travel.log.txt)。
+
+---
+
+## 10. 本版修正紀錄
+
+| 類別 | 內容 |
+|---|---|
+| 結構 | 原本 6–7 層的路徑（如 `Archery/Levels/LingBin/Level_2/...`、`Trials/Trial03/...`、`LV_Archery/...`）改為 `Maps / Shared / Range / Runes / Cliff / Environment`，並清除 108 個 Redirector |
+| 換圖 | 大廳三道門、射箭返回門與 `HubLevelName`、符文終點板、斷崖 `HubMapName` 與 `RetryTrial`，全部改為新的地圖路徑 |
+| 大廳 | 入口改為凝視 2 秒觸發（移開即歸零），避免誤觸 |
+| 符文 | 終點傳送板的碰撞範圍擴大並置中（95×95×125）；`BP_RunePawn` 修正戴頭顯時轉頭畫面不動的問題 |
+| 斷崖 | 碎板重生改成退回最近一塊仍存在的平台（8 種情境自動測試通過） |
+| 輸入 | 三組 IMC 補齊各 OpenXR Profile 的扳機 Click／Axis 和搖桿 DeadZone，並調整優先權，避免和 VR 範本的輸入衝突 |
+| 畫面 | 關閉所有藍圖的 PrintString／PrintText 畫面除錯字 |
+| 美術 | 清除大廳裡誤放的雪山巨石、重疊門框和外露的黑色底板；清除射箭關的空殼特效物件；15 個佈景材質補上 Roughness／Metallic |
+| 效能 | 改用 DX11，關閉 Ray Tracing、Substrate 和 SkinCache Shader，目標平台只留 Windows，首次開啟的編譯時間明顯縮短 |
+
+---
+
+## 11. 已知限制與上台前檢查清單
+
+- 自動化測試是在**沒有接頭顯的電腦**上執行的（遊戲模式、無畫面）。換圖、藍圖編譯和碎板邏輯都已驗證，但**實機手感、幀率和手把按鍵，仍需要在接上 VIVE Cosmos 的電腦上走一次**：
+  - [ ] SteamVR 顯示頭顯和雙手把都是綠燈，OpenXR Runtime 設為 SteamVR
+  - [ ] 大廳：靜止不看門 5 秒不會誤進關；凝視 2 秒可以進關
+  - [ ] 射箭：按住扳機掃靶會出現鎖定環，放開後射出，分數會增加；結算後可以回大廳
+  - [ ] 符文：轉頭時視角跟著動；左搖桿可以移動；能解開兩道石門；終點板站 3 秒回大廳
+  - [ ] 斷崖：按住扳機 1 秒可以丟出鉤爪；故意掉落時，會重生在最近的安全平台；結算後可以回大廳
+- 排行榜（`BP_CliffScoreSave`）的資料存在本機 `Saved/SaveGames`，換電腦後會重置。
+
+---
+
+## 12. 常見問題
+
+**Q：打開專案時說找不到某些素材，或地圖是空的？**
+A：大多是沒有安裝 Git LFS。請執行 `git lfs install` 後重新 clone，或執行 `git lfs pull`。
+
+**Q：手把按了沒反應？**
+A：請依序檢查以下幾點：
+
+1. 是否有戴上頭顯（配戴感應器）。
+2. OpenXR Runtime 是否為 SteamVR。
+3. 到 SteamVR 設定 → 控制器 → 管理控制器綁定，選擇 UnrealEditor，切回預設綁定，或把相容模式改為 **Oculus Touch**，然後重開 VR Preview。
+
+**Q：進 VR Preview 後是黑畫面，或只有桌面視窗？**
+A：請先開 SteamVR，再開 UE。如果 UE 已經開著才接頭顯，必須重開 UE。
+
+**Q：可以修改關卡順序或新增第四關嗎？**
+A：可以。在 `L_Hub` 複製一個 `BP_TravelGate`，把 `Destination` 改成新地圖路徑；然後在新地圖放一個 `Destination = /Game/Maps/L_Hub` 的返回門即可。新地圖也要加入 `Config/DefaultGame.ini` 的 `MapsToCook`，打包時才會包含進去。

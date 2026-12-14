@@ -1,0 +1,19 @@
+# Unreal build / cache output (regenerated automatically)
+Binaries/
+DerivedDataCache/
+Intermediate/
+Saved/
+.vs/
+.vscode/
+.idea/
+*.sln
+*.zip
+
+# Per-user editor data
+Content/Developers/
+Content/Collections/
+.claude/settings.local.json
+
+# Fab assets (each member adds them from their own Fab account)
+Content/VoxelWinter/
+Content/Fantastic_Village_Pack/

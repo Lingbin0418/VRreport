@@ -1,0 +1,129 @@
+"""Automated project audit for VR_Showcase (UE 5.8):
+- Verifies zero missing /Game dependencies and zero leftover ObjectRedirectors across all assets
+- Compiles all Blueprints and checks zero on-screen debug PrintString/PrintText nodes
+- Audits VIVE Cosmos / OpenXR input bindings across IMC_Gaze, IMC_Runes, IMC_Weapon_Right
+- Verifies all 4 playable maps (/Game/Maps/L_Hub, L_Range, L_Runes, L_Cliff) + replaceable art sublevels (L_Hub_Art, L_Range_Art)
+- Runs 8-case unit verification on Cliff vanishing-platform safe respawn logic
+"""
+from pathlib import Path
+import unreal as u
+
+root = Path(u.Paths.convert_relative_path_to_full(u.Paths.project_dir()))
+out = (root / 'Saved/verify.txt').open('w', encoding='utf8')
+def log(*args): print(*args, file=out, flush=True)
+
+B = u.BlueprintEditorLibrary
+S = u.get_editor_subsystem(u.EditorActorSubsystem)
+E = u.EditorLoadingAndSavingUtils
+ar = u.AssetRegistryHelpers.get_asset_registry()
+ar.search_all_assets(True)
+
+def check():
+    all_assets = ar.get_assets_by_path('/Game', recursive=True)
+    redirectors = [str(a.package_name) for a in all_assets if str(a.asset_class_path.asset_name) == 'ObjectRedirector']
+    assert not redirectors, f'Leftover redirectors: {redirectors}'
+
+    paths = sorted({str(a.package_name) for a in all_assets})
+    deps_opt = u.AssetRegistryDependencyOptions(True, True, False, False, False)
+    bp_count = 0
+    missing = []
+    screen_debug = []
+
+    for p in paths:
+        for d in ar.get_dependencies(p, deps_opt) or []:
+            ds = str(d)
+            if ds.startswith('/Game/') and ds not in paths:
+                missing.append((p, ds))
+                log('MISSING', p, ds)
+        leaf = p.split('/')[-1]
+        if leaf.startswith(('BP_', 'AC_', 'WBP_')):
+            bp = u.load_asset(p)
+            if isinstance(bp, u.Blueprint):
+                B.compile_blueprint(bp)
+                bp_count += 1
+                for gg in B.list_graphs(bp):
+                    g = u.BlueprintGraphEditor.get_graph_editor(gg)
+                    if not g: continue
+                    for node in g.list_all_nodes():
+                        if 'Print' not in str(node.get_node_title()):
+                            continue
+                        pin = node.find_input_pin('bPrintToScreen')
+                        if pin and pin.get_pin_value() == 'true':
+                            screen_debug.append((p, gg.get_name(), str(node.get_node_title())))
+        if '/IMC_' in p:
+            for m in u.load_asset(p).default_key_mappings.mappings:
+                act = m.action.get_name() if m.action else ''
+                if act in ('IA_Draw', 'IA_RuneDraw', 'IA_RuneMove', 'IA_Shoot_Right'):
+                    log('INPUT', p, act, m.key.export_text())
+
+    log('debug_on_screen', screen_debug)
+    assert not missing, f'Missing dependencies: {missing}'
+    assert not screen_debug, f'On-screen debug nodes still active: {screen_debug}'
+    log('compiled_blueprints', bp_count, 'total_packages', len(paths))
+
+    # Verify all 4 playable maps
+    expected_maps = ['/Game/Maps/L_Hub', '/Game/Maps/L_Range', '/Game/Maps/L_Runes', '/Game/Maps/L_Cliff']
+    for mp in expected_maps:
+        assert mp in paths, f'Missing map {mp}'
+        E.load_map(mp)
+        actors = S.get_all_level_actors()
+        log('WORLD', mp, 'actors', len(actors))
+
+        if mp == '/Game/Maps/L_Hub':
+            art = [a for a in actors if a.get_actor_label().startswith('HubArt_')]
+            assert len(art) == 12, f'Expected 12 HubArt actors, got {len(art)}'
+            for a in art:
+                c = a.static_mesh_component
+                assert c.static_mesh and c.get_material(0) and str(c.get_collision_profile_name()) == 'NoCollision'
+                assert '/Game/Maps/L_Hub_Art' in a.get_path_name()
+            gates = {str(a.get_editor_property('Destination')) for a in actors if a.get_class().get_name() == 'BP_TravelGate_C'}
+            assert gates == {'/Game/Maps/L_Range', '/Game/Maps/L_Runes', '/Game/Maps/L_Cliff'}, f'Bad hub gates: {gates}'
+            log('  hub_gates', sorted(gates))
+
+        elif mp == '/Game/Maps/L_Range':
+            art = [a for a in actors if a.get_actor_label().startswith('RangeArt_')]
+            assert len(art) == 10, f'Expected 10 RangeArt actors, got {len(art)}'
+            for a in art:
+                c = a.static_mesh_component
+                assert c.static_mesh and c.get_material(0) and str(c.get_collision_profile_name()) == 'NoCollision'
+                assert '/Game/Maps/L_Range_Art' in a.get_path_name()
+            formations = [a for a in actors if a.get_class().get_name() == 'BP_Formation_C']
+            assert len(formations) == 4, f'Expected 4 formations, got {len(formations)}'
+            gates = [str(a.get_editor_property('Destination')) for a in actors if a.get_class().get_name() == 'BP_TravelGate_C']
+            assert gates == ['/Game/Maps/L_Hub'], f'Bad range return gate: {gates}'
+            gm = u.load_asset('/Game/Range/Blueprints/BP_RangeGameMode')
+            hub_lvl = str(u.get_default_object(gm.generated_class()).get_editor_property('HubLevelName'))
+            assert hub_lvl == '/Game/Maps/L_Hub', f'Bad BP_RangeGameMode HubLevelName: {hub_lvl}'
+            log('  range_formations', len(formations), 'return_gate', gates[0], 'gm_hub', hub_lvl)
+
+        elif mp == '/Game/Maps/L_Runes':
+            pads = [a for a in actors if a.get_class().get_name() == 'BP_RuneExitPad_C']
+            assert len(pads) == 1
+            dest = str(pads[0].get_editor_property('DestinationLevel'))
+            assert dest == '/Game/Maps/L_Hub', f'Bad rune pad dest: {dest}'
+            ext = pads[0].get_component_by_class(u.BoxComponent).get_scaled_box_extent()
+            log('  runes_exit_pad', dest, 'extent', (round(ext.x, 1), round(ext.y, 1), round(ext.z, 1)))
+
+        elif mp == '/Game/Maps/L_Cliff':
+            mgr = next(a for a in actors if a.get_class().get_name() == 'BP_CliffManager_C')
+            hub_name = str(mgr.get_editor_property('HubMapName'))
+            assert hub_name == '/Game/Maps/L_Hub', f'Bad cliff HubMapName: {hub_name}'
+            # 8-case vanishing platform safe respawn unit check
+            route = list(mgr.get_editor_property('RoutePlatforms'))
+            pawn = S.spawn_actor_from_class(u.StaticMeshActor, u.Vector(0, 0, 0))
+            pawn.static_mesh_component.set_mobility(u.ComponentMobility.MOVABLE)
+            for idx, hidden, expect in [(1,[],1),(2,[],2),(3,[],3),(4,[3],3),(5,[4],4),(5,[4,3],3),(5,[3],5),(4,[],4)]:
+                mgr.set_editor_property('NextRouteIndex', idx)
+                mgr.set_editor_property('LastSafePlatform', route[idx - 1])
+                for j in (3, 4):
+                    route[j].set_editor_property('bAvailable', j not in hidden)
+                mgr.call_method('RespawnPlayer', args=(pawn,))
+                last = mgr.get_editor_property('LastSafePlatform')
+                got = mgr.get_editor_property('NextRouteIndex')
+                v = pawn.get_actor_location() - last.get_actor_location()
+                assert got == expect and last == route[expect - 1] and abs(v.x) + abs(v.y) < 1 and last.get_editor_property('bAvailable')
+            S.destroy_actor(pawn)
+            log('  cliff_hub', hub_name, 'respawn_8_cases PASS')
+
+check()
+log('VERIFY_ALL_PASS')
