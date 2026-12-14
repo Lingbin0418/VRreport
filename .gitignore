@@ -8,6 +8,7 @@ Saved/
 .idea/
 *.sln
 *.zip
+!Release/VR_Showcase_UE58.zip
 
 # Per-user editor data
 Content/Developers/

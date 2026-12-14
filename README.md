@@ -19,7 +19,7 @@
 1. [遊戲流程一覽](#1-遊戲流程一覽)
 2. [每個關卡放在哪裡（最重要）](#2-每個關卡放在哪裡最重要)
 3. [資料夾結構](#3-資料夾結構)
-4. [第一次開啟專案](#4-第一次開啟專案)
+4. [第一次開啟專案](#4-第一次開啟專案)（含 [ZIP 懶人包](#zip-懶人包releasevr_showcase_ue58zip)）
 5. [VIVE Cosmos 實機展示步驟](#5-vive-cosmos-實機展示步驟)
 6. [操作方式總表](#6-操作方式總表)
 7. [各關卡詳細說明](#7-各關卡詳細說明)
@@ -88,6 +88,8 @@ VR_Showcase/
 ├── final_exam.uproject          # 用 UE 5.8 開這個檔
 ├── README.md                    # 本說明
 ├── Test-Travel.ps1              # 自動測 5 條「大廳 ↔ 關卡」換圖路線
+├── Release/
+│   └── VR_Showcase_UE58.zip     # 整份專案的 ZIP 懶人包（見第 4 節）
 ├── Config/                      # 引擎設定（DX11、OpenXR、預設地圖、打包地圖清單、輸入）
 ├── Docs/
 │   ├── Handoff.md               # 組長交接說明（場景替換、實機驗收清單）
@@ -159,12 +161,30 @@ VR_Showcase/
    git lfs install
    git clone -b final-showcase https://github.com/Lingbin0418/VRreport.git VR_Showcase
    ```
-   `.uasset`／`.umap` 使用 **Git LFS** 儲存，**一定要先安裝 Git LFS**，否則抓下來的會是只有幾百 bytes 的指標檔，UE 會打不開。你也可以改用組長拿到的 ZIP 解壓縮。
+   `.uasset`／`.umap` 使用 **Git LFS** 儲存，**一定要先安裝 Git LFS**，否則抓下來的會是只有幾百 bytes 的指標檔，UE 會打不開。不想用 git 的話，請改用下方的 **ZIP 懶人包**。
 3. 建議把專案放在**路徑短的本機磁碟**，例如 `D:\VR_Showcase`。
 4. 雙擊 `final_exam.uproject`。第一次開啟需要編譯 Shader，大約 5–20 分鐘，視電腦而定，請等右下角進度跑完。
 5. 打開後會自動進入大廳 `L_Hub`。
 
 > 如果出現「需要 Visual C++ 14.50 以上執行階段」：這是 UE 5.8 引擎本身的需求，不是專案的問題。請執行 `UE_5.8\Engine\Extras\Redist\en-us\vc_redist.x64.exe`，然後重開機。
+
+### ZIP 懶人包（`Release/VR_Showcase_UE58.zip`）
+
+**這個 ZIP 是什麼**：本分支整份專案打包成的單一壓縮檔，內容和分支上的檔案**完全相同**（同一版 commit 打包，共 259 個檔案，約 35 MB）。裡面包含 `final_exam.uproject`、`Config/`、`Content/`、`Docs/`、`Tools/`，以及這份 README。它**不包含** `Saved/`、`Intermediate/`、`DerivedDataCache/` 這類開啟專案時會自動產生的暫存。
+
+**誰該用它**：
+
+- 不會用 git，或電腦沒有安裝 Git LFS 的組員
+- 要把專案拷貝到**展示用電腦**、隨身碟或雲端硬碟的組長
+- 想保留一份「期末交件版」備份的人
+
+**怎麼用**：
+
+1. 在 GitHub 切到 `final-showcase` 分支 → 進入 `Release/` → 點 `VR_Showcase_UE58.zip` → 按右上角 **Download raw file**。這個 ZIP 用 Git LFS 存放，網頁上的下載按鈕會給你完整檔案。
+2. 解壓縮到路徑短的本機磁碟，例如 `D:\`，會得到 `D:\VR_Showcase\`。
+3. 雙擊 `VR_Showcase\final_exam.uproject`，後續步驟和上面相同。
+
+> ZIP 是交件當下的快照。之後如果有人修改了分支內容，請重新打包 ZIP 並一起 commit，避免兩者內容不一致。
 
 ---
 
