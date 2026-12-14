@@ -4,6 +4,8 @@ Intermediate/
 Saved/
 .vs/
 *.sln
+.claude/settings.local.json
 
 # Fab assets (each member adds them from their own Fab account)
 Content/VoxelWinter/
+Content/Fantastic_Village_Pack/
