@@ -12,6 +12,8 @@
 
 **這是一個獨立分支（orphan），沒有和 `main`、`hub`、`level1-archery`、`level3-cliff` 混在一起，那些分支都維持原狀。**
 
+> **手上還是 `hub` 版本的組長和組員，請先讀 [Docs/CHANGES_FROM_HUB.md](Docs/CHANGES_FROM_HUB.md)。** 裡面逐項列出從 hub 到現在的所有調整：設定、108 項舊路徑→新路徑對照、遊戲邏輯修正、VIVE Cosmos 按鍵、美術、刪除與新增的檔案、驗證結果。
+
 ---
 
 ## 目錄
@@ -92,6 +94,7 @@ VR_Showcase/
 │   └── VR_Showcase_UE58.zip     # 整份專案的 ZIP 懶人包（見第 4 節）
 ├── Config/                      # 引擎設定（DX11、OpenXR、預設地圖、打包地圖清單、輸入）
 ├── Docs/
+│   ├── CHANGES_FROM_HUB.md      # ★ 從 hub 分支到現在的完整變更說明
 │   ├── Handoff.md               # 組長交接說明（場景替換、實機驗收清單）
 │   ├── QA.md                    # 整合稽核與驗收報告
 │   └── Travel.log.txt           # 自動化測試紀錄
@@ -170,7 +173,7 @@ VR_Showcase/
 
 ### ZIP 懶人包（`Release/VR_Showcase_UE58.zip`）
 
-**這個 ZIP 是什麼**：本分支整份專案打包成的單一壓縮檔，內容和分支上的檔案**完全相同**（同一版 commit 打包，共 259 個檔案，約 35 MB）。裡面包含 `final_exam.uproject`、`Config/`、`Content/`、`Docs/`、`Tools/`，以及這份 README。它**不包含** `Saved/`、`Intermediate/`、`DerivedDataCache/` 這類開啟專案時會自動產生的暫存。
+**這個 ZIP 是什麼**：本分支整份專案打包成的單一壓縮檔，內容和分支上的檔案**完全相同**（同一版 commit 打包，共 260 個檔案，約 35 MB）。裡面包含 `final_exam.uproject`、`Config/`、`Content/`、`Docs/`、`Tools/`，以及這份 README。它**不包含** `Saved/`、`Intermediate/`、`DerivedDataCache/` 這類開啟專案時會自動產生的暫存。
 
 **誰該用它**：
 
@@ -306,6 +309,8 @@ VIVE Cosmos 手把在 SteamVR 下會以 OpenXR 的控制器 Profile 送進 UE。
 ---
 
 ## 10. 本版修正紀錄
+
+> 下表是摘要。完整逐項說明（含每個資產的舊路徑 → 新路徑）請見 [Docs/CHANGES_FROM_HUB.md](Docs/CHANGES_FROM_HUB.md)。
 
 | 類別 | 內容 |
 |---|---|
