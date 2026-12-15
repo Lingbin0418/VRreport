@@ -21,3 +21,6 @@ Content/Fantastic_Village_Pack/
 
 # Fab: Inferno World (level 4 art sublevel L_Hunt_Art uses it; never read by AI)
 Content/Inferno_World_Free/
+
+# Level 4 art sublevel (Inferno_World_Free, Fab license; repo is public)
+Content/Maps/L_Hunt_Art.umap
