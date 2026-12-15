@@ -211,6 +211,13 @@ def check_hunt_assets():
     beam = u.load_asset('/Game/Hunt/Materials/M_HuntExitBeam')
     assert beam and beam.get_editor_property('shading_model') == u.MaterialShadingModel.MSM_UNLIT, 'Exit beam must be unlit'
     assert not beam.get_editor_property('use_translucency_vertex_fog'), 'Exit beam must not apply fogging'
+    # Step 6.13: unstuck / clear end state / arrow mode clarity
+    dpath = '/Game/Hunt/Blueprints/BP_HuntDirector'
+    for fn in ('FindSpot', 'FitsAt', 'StuckTick', 'Rescue', 'PlaceEndPortal', 'InGuardian', 'CheckArrowHits', 'Flash'):
+        assert u.find_object(None, f'{dpath}.BP_HuntDirector:{fn}'), f'BP_HuntDirector missing {fn}'
+    assert u.load_asset('/Game/Hunt/UI/WBP_HuntFlash'), 'Missing WBP_HuntFlash'
+    for w in ('ResultText', 'ResultFail', 'ArrowText', 'ArrowTextTP'):
+        assert u.find_object(None, f'/Game/Hunt/UI/WBP_HuntHUD.WBP_HuntHUD:WidgetTree.{w}'), f'WBP_HuntHUD missing {w}'
     log('  hunt_assets PASS hub', hub, 'retry', retry)
 
 def check_progress_assets():
