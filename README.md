@@ -1,18 +1,22 @@
-# 終末地 VR｜期末整合展示版（final-showcase）
+# 終末地 VR｜四關整合版（level4-wip）
 
 > Unreal Engine **5.8**｜Windows｜DX11｜OpenXR｜目標頭顯 **HTC VIVE Cosmos**（透過 SteamVR）
 > 專案檔：`final_exam.uproject`｜預設啟動地圖：`/Game/Maps/L_Hub`
 
-這個分支是全組三個關卡的**最終整合版**。專案以 `hub` 分支（`f1391a3`）為基礎，把 `level1-archery`、Level 2 符文與 `level3-cliff` 三關合併成一個可直接開啟的專案，並完成以下工作：
+這個分支是全組**四個關卡的整合版**。它從 `final-showcase` 分支的 `690b0af` 接著做，**不是 orphan**：`final-showcase` 的歷史都保留在這個分支裡。`final-showcase` 本身維持原狀。
 
-- 重整資料夾結構，把過深的巢狀路徑改為扁平結構
-- 修正遊戲邏輯
-- 適配 VIVE Cosmos 的按鍵與頭顯追蹤
-- 用自製場景取代缺少的商城素材
+和 `final-showcase` 相比，新增了這些內容：
 
-**這是一個獨立分支（orphan），沒有和 `main`、`hub`、`level1-archery`、`level3-cliff` 混在一起，那些分支都維持原狀。**
+- **第 4 關 狩獵 Hunt**（`L_Hunt`）：石像守衛、凝視停止與凝視能量、一般箭／傳送箭、要害、出口、自動脫困、結束時的返回門／重來門
+- **第 4 關佈景**：子關卡 `L_Hunt_Art` 和它用到的 Fab 素材 `Content/Inferno_World_Free/` 已放進 repo（用 Git LFS 存放）
+- **大廳**：第 4 道門 `Gate_Hunt`、村長 NPC、過關記錄（金色勾勾、燈籠、「村莊管理員」稱號）
+- **組員關卡的小修正**：符文的鎖定與命中判定、終點傳送板改成凝視觸發；各關在過關時記錄進度
+- **VR 顯示**：所有 UI 在頭顯裡都看得到；切換箭種加上左手扳機
+- `Tools/verify.py` 的對應檢查
 
-> **手上還是 `hub` 版本的組長和組員，請先讀 [Docs/CHANGES_FROM_HUB.md](Docs/CHANGES_FROM_HUB.md)。** 裡面逐項列出從 hub 到現在的所有調整：設定、108 項舊路徑→新路徑對照、遊戲邏輯修正、VIVE Cosmos 按鍵、美術、刪除與新增的檔案、驗證結果。
+> **`690b0af` 之後每個 commit 改了什麼**（含動到組員關卡的部分），請讀 [Docs/CHANGES_AFTER_SHOWCASE.md](Docs/CHANGES_AFTER_SHOWCASE.md)。
+>
+> **手上還是 `hub` 版本的組長和組員，請先讀 [Docs/CHANGES_FROM_HUB.md](Docs/CHANGES_FROM_HUB.md)。** 裡面逐項列出從 hub 到 `final-showcase` 的所有調整：設定、108 項舊路徑→新路徑對照、遊戲邏輯修正、VIVE Cosmos 按鍵、美術、刪除與新增的檔案、驗證結果。
 
 ---
 
@@ -83,7 +87,7 @@
 | **01 射箭 Range** | `Content/Maps/L_Range`，佈景子關卡 `L_Range_Art` | `Content/Range/` | `BP_RangeGameMode`／`BP_GazePawn` | 大廳**左前方**的 `BP_TravelGate`（Destination = `/Game/Maps/L_Range`） |
 | **02 符文 Runes** | `Content/Maps/L_Runes` | `Content/Runes/`、`Content/Fab/`（埃及神殿素材） | `BP_XRGameMode`／`BP_RunePawn`（自動接管玩家 0） | 大廳**中央上方**的 `BP_TravelGate`（Destination = `/Game/Maps/L_Runes`） |
 | **03 斷崖 Cliff** | `Content/Maps/L_Cliff`（含 `L_Cliff_BuiltData` 光照資料） | `Content/Cliff/`、`Content/LP_RocksandCliffs/`（岩石素材） | 專案預設 `BP_XRGameMode`／XR 範本 VR Pawn；流程由 `BP_CliffManager` 控制 | 大廳**右前方**的 `BP_TravelGate`（Destination = `/Game/Maps/L_Cliff`） |
-| **04 狩獵 Hunt** | `Content/Maps/L_Hunt`，佈景子關卡 `L_Hunt_Art`（由組員手動加入） | `Content/Hunt/`；佈景用 `Content/Inferno_World_Free/`（Fab，已被 `.gitignore` 排除） | `BP_HuntGameMode`（繼承 `BP_RangeGameMode`）／`BP_GazePawn` | 大廳**右側**（Cliff 再往右）的 `Gate_Hunt`（Destination = `/Game/Maps/L_Hunt`） |
+| **04 狩獵 Hunt** | `Content/Maps/L_Hunt`，佈景子關卡 `Content/Maps/L_Hunt_Art` | `Content/Hunt/`；佈景用 `Content/Inferno_World_Free/`（Fab 素材，已在 repo，用 Git LFS 存放） | `BP_HuntGameMode`（繼承 `BP_RangeGameMode`）／`BP_GazePawn` | 大廳**右側**（Cliff 再往右）的 `Gate_Hunt`（Destination = `/Game/Maps/L_Hunt`） |
 
 ### 各關「回大廳」的設定位置
 
@@ -126,7 +130,7 @@ VR_Showcase/
     │   ├── L_Runes.umap         #   第二關符文神殿
     │   ├── L_Cliff.umap         #   第三關斷崖
     │   ├── L_Cliff_BuiltData.uasset
-    │   └── L_Hunt.umap          #   第四關狩獵（遊戲邏輯＋氣氛；佈景子關卡 L_Hunt_Art 由組員手動加入）
+    │   └── L_Hunt.umap          #   第四關狩獵（遊戲邏輯＋氣氛；佈景在子關卡 L_Hunt_Art.umap）
     ├── Shared/                  # 全組共用
     │   ├── BP_GazeGameMode      #   大廳 GameMode
     │   ├── Gaze/                #   BP_TravelGate（凝視傳送門）、BP_LevelPortal、BP_Timer、WBP_Timer、BP_InteractiveBase
@@ -187,18 +191,22 @@ VR_Showcase/
 2. 取得專案：
    ```powershell
    git lfs install
-   git clone -b final-showcase https://github.com/Lingbin0418/VRreport.git VR_Showcase
+   git clone -b level4-wip https://github.com/Lingbin0418/VRreport.git VR_Showcase
    ```
-   `.uasset`／`.umap` 使用 **Git LFS** 儲存，**一定要先安裝 Git LFS**，否則抓下來的會是只有幾百 bytes 的指標檔，UE 會打不開。不想用 git 的話，請改用下方的 **ZIP 懶人包**。
+   `.uasset`／`.umap` 使用 **Git LFS** 儲存，**一定要先安裝 Git LFS**，否則抓下來的會是只有幾百 bytes 的指標檔，UE 會打不開。第 4 關的佈景（`L_Hunt_Art` 和 `Content/Inferno_World_Free/`）也在 repo 裡，同樣要 Git LFS 才抓得到。不想用 git 的話，請改用下方的 **ZIP 懶人包**。
 3. 建議把專案放在**路徑短的本機磁碟**，例如 `D:\VR_Showcase`。
 4. 雙擊 `final_exam.uproject`。第一次開啟需要編譯 Shader，大約 5–20 分鐘，視電腦而定，請等右下角進度跑完。
 5. 打開後會自動進入大廳 `L_Hub`。
+
+> **需不需要 Visual Studio？**
+> - **在編輯器裡遊玩（Play／VR Preview）不需要** Visual Studio。這個專案只有藍圖。
+> - **打包成 exe 需要**：專案啟用了 OpenXR 等 VR 外掛，打包時 UE 會把它當成有程式碼的專案，重新編譯遊戲執行檔。請安裝 **Visual Studio 2022**，勾選「**使用 C++ 的遊戲開發**」工作負載，並確認有 **MSVC v143 建置工具（最新版）** 和 **Windows 11 SDK 10.0.22621.0**。沒裝的話，打包會出現「SDK Not Setup」，接著失敗並顯示 `Sdk: not found`。
 
 > 如果出現「需要 Visual C++ 14.50 以上執行階段」：這是 UE 5.8 引擎本身的需求，不是專案的問題。請執行 `UE_5.8\Engine\Extras\Redist\en-us\vc_redist.x64.exe`，然後重開機。
 
 ### ZIP 懶人包（`Release/VR_Showcase_UE58.zip`）
 
-**這個 ZIP 是什麼**：本分支整份專案打包成的單一壓縮檔，內容和分支上的檔案**完全相同**（同一版 commit 打包，共 260 個檔案，約 35 MB）。裡面包含 `final_exam.uproject`、`Config/`、`Content/`、`Docs/`、`Tools/`，以及這份 README。它**不包含** `Saved/`、`Intermediate/`、`DerivedDataCache/` 這類開啟專案時會自動產生的暫存。
+**這個 ZIP 是什麼**：`level4-wip` 分支的整份專案打包成的單一壓縮檔，**四關都有，含第 4 關佈景**（`L_Hunt_Art` 和 `Content/Inferno_World_Free/`）。它**不包含** `Saved/`、`Intermediate/`、`DerivedDataCache/` 這類開啟專案時會自動產生的暫存。檔案數、大小和打包時的 commit，詳見 `Release/ZIP_INFO.txt`。
 
 **誰該用它**：
 
@@ -208,7 +216,7 @@ VR_Showcase/
 
 **怎麼用**：
 
-1. 在 GitHub 切到 `final-showcase` 分支 → 進入 `Release/` → 點 `VR_Showcase_UE58.zip` → 按右上角 **Download raw file**。這個 ZIP 用 Git LFS 存放，網頁上的下載按鈕會給你完整檔案。
+1. 在 GitHub 切到 `level4-wip` 分支 → 進入 `Release/` → 點 `VR_Showcase_UE58.zip` → 按右上角 **Download raw file**。這個 ZIP 用 Git LFS 存放，網頁上的下載按鈕會給你完整檔案。
 2. 解壓縮到路徑短的本機磁碟，例如 `D:\`，會得到 `D:\VR_Showcase\`。
 3. 雙擊 `VR_Showcase\final_exam.uproject`，後續步驟和上面相同。
 
@@ -382,7 +390,7 @@ VIVE Cosmos 手把在 SteamVR 下會以 OpenXR 的控制器 Profile 送進 UE。
   - 地圖中間（出口下方）原本有一大片沒有地面的洞，已由組員在 `L_Hunt` 主圖裡手動補好（Step 6.12）。之後請不要用程式自動補洞或移動這些補洞物件。
   - 舊的 `Spot_Return`／`Spot_Retry` 已移除。
 - **氣氛**（`Atmosphere` 資料夾）：紅色 `Hunt_Fog`、Unbound 的 `Hunt_PostProcess`、`Hunt_Embers`。沒有新增 Directional Light。
-- **佈景子關卡 `L_Hunt_Art`**：使用 Fab 的 `Inferno_World_Free`，不進版控。加入這個子關卡後，`Tools/verify.py` 不再載入 `L_Hunt`，只檢查資產。
+- **佈景子關卡 `L_Hunt_Art`**：使用 Fab 的 `Inferno_World_Free`，兩者都已放進 repo（Git LFS）。AI 工具不讀取、不修改這些佈景。因為有這個子關卡，`Tools/verify.py` 不載入 `L_Hunt`，只檢查資產。
 
 ---
 
