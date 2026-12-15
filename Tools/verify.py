@@ -2,6 +2,7 @@
 - Verifies zero missing /Game dependencies and zero leftover ObjectRedirectors across all assets
 - Compiles all Blueprints and checks zero on-screen debug PrintString/PrintText nodes
 - Audits VIVE Cosmos / OpenXR input bindings across IMC_Gaze, IMC_Runes, IMC_Weapon_Right
+- Step 6.8: Level 4 shoot + arrow switch (left trigger) bound on every OpenXR profile SteamVR uses for VIVE Cosmos
 - Verifies all 5 playable maps (/Game/Maps/L_Hub, L_Range, L_Runes, L_Cliff, L_Hunt) + replaceable art sublevels (L_Hub_Art, L_Range_Art)
 - L_Hunt is only loaded while it has no L_Hunt_Art sublevel (Fab art); after that its assets are checked without loading it
 - Runs 8-case unit verification on Cliff vanishing-platform safe respawn logic
@@ -133,7 +134,9 @@ def check():
             secs = pads[0].get_editor_property('GazeSeconds')
             rng = pads[0].get_editor_property('GazeRange')
             assert abs(secs - 2.0) < 0.01 and rng >= 1000, f'Bad rune pad gaze settings: {secs} s, {rng} cm'
-            log('  runes_exit_pad', dest, 'gaze', secs, 's range', rng)
+            bar = [c for c in pads[0].get_components_by_class(u.WidgetComponent) if c.get_name() == 'GazeBarUI']
+            assert bar and bar[0].get_editor_property('space') == u.WidgetSpace.WORLD, 'Rune exit pad needs a World Space gaze bar (VR)'
+            log('  runes_exit_pad', dest, 'gaze', secs, 's range', rng, 'world_gaze_bar', True)
 
         elif mp == '/Game/Maps/L_Cliff':
             mgr = next(a for a in actors if a.get_class().get_name() == 'BP_CliffManager_C')
@@ -233,6 +236,36 @@ def check_progress_assets():
         assert u.find_object(None, f'{bp_path}.{name}:{fn}'), f'{name} missing {fn}'
     log('  progress_assets PASS', gi_cls)
 
+def check_vr_input_and_ui():
+    # Step 6.8: UE 5.8 OpenXR has no dedicated Vive Cosmos profile; SteamVR hands the Cosmos
+    # controllers to the game through one of these profiles, so every one of them must carry
+    # Level 4's shoot (IA_Draw, right trigger) and arrow switch (left trigger) bindings.
+    profiles = ('Vive', 'OculusTouch', 'ValveIndex', 'MixedReality')
+    shoot = set()
+    for m in u.load_asset('/Game/Shared/Player/IMC_Gaze').default_key_mappings.mappings:
+        if m.action and m.action.get_name() == 'IA_Draw':
+            shoot.add(m.key.export_text())
+    switch = set()
+    director = u.load_asset('/Game/Hunt/Blueprints/BP_HuntDirector')
+    for gg in B.list_graphs(director):
+        if gg.get_name() != 'CheckSwitchInput':
+            continue
+        for node in u.BlueprintGraphEditor.get_graph_editor(gg).list_all_nodes():
+            pin = node.find_input_pin('Key')
+            if pin:
+                switch.add(str(pin.get_pin_value()))
+    for pf in profiles:
+        assert any(pf + '_Right_Trigger' in k for k in shoot), f'Shoot not bound for {pf}: {sorted(shoot)}'
+        assert any(pf + '_Left_Trigger' in k for k in switch), f'Arrow switch (left trigger) not bound for {pf}: {sorted(switch)}'
+    for k in ('Q', 'RightMouseButton', 'Vive_Right_Trackpad_Click', 'OculusTouch_Right_A_Click'):
+        assert any(k in s for s in switch), f'Arrow switch lost key {k}: {sorted(switch)}'
+    # Step 6.12: Level 4 HUD is a World Space widget the director keeps in front of the camera
+    hud = u.load_asset('/Game/Hunt/Blueprints/BP_HuntDirector').generated_class()
+    d = u.get_default_object(hud)
+    assert 150 <= d.get_editor_property('HUDDistance') <= 200 and d.get_editor_property('HUDDown') > 0, 'Hunt HUD must sit 1.5-2 m ahead, below centre'
+    log('  vr_input_ui PASS shoot', len(shoot), 'switch', len(switch))
+
 check_progress_assets()
+check_vr_input_and_ui()
 check()
 log('VERIFY_ALL_PASS')
