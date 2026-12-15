@@ -299,7 +299,7 @@ VIVE Cosmos 手把在 SteamVR 下會以 OpenXR 的控制器 Profile 送進 UE。
 ### 04 狩獵 Hunt｜`Content/Maps/L_Hunt`
 
 - **玩法（proposal「別移開視線」）**：石像守衛（`BP_HuntGuardian`）會一直朝玩家逼近。用一般箭射要害讓它暫停，用傳送箭移動。**打敗守衛**或**逃到出口**都算過關。
-  - **開場**：玩家在 `PlayerStart_Hunt`（Tag `HuntStart`）出生並面向守衛。前 4 秒守衛沉睡，不動，眼睛和裂縫是暗的。4 秒到了或玩家先射中它，守衛就會甦醒：眼睛亮起、身體震一下、播放低吼，HUD 顯示「它發現你了！」。**倒數 120 秒從甦醒開始算**。
+  - **開場**：玩家在 `PlayerStart_Hunt`（Tag `HuntStart`）出生並面向守衛。前 4 秒守衛沉睡，不動，眼睛和裂縫是暗的。4 秒到了或玩家先射中它，守衛就會甦醒：眼睛亮起、身體震一下、播放低吼，HUD 顯示「它發現你了！／尋找青色光柱——那是出口」。**倒數 120 秒從甦醒開始算**。
   - **凝視停止**：守衛在視線中央約 25° 內、而且沒被遮住時會停下；移開視線它就繼續靠近。
   - **凝視能量**：HUD 上的進度條。盯著守衛時會消耗，約 6 秒耗完；移開視線時回充，約 8 秒充滿。耗盡後進度條變紅，就算看著也停不住，要回充到一半才恢復。
   - **兩種箭**：桌機按 `Q` 或滑鼠右鍵切換；VR 按右手 A 鍵（Vive 系列是右觸控板按下），HUD 會顯示目前的箭種。
@@ -307,12 +307,18 @@ VIVE Cosmos 手把在 SteamVR 下會以 OpenXR 的控制器 Profile 送進 UE。
     - **傳送箭**：直射一支，射中朝上的地面（法線 z ≥ 0.7）就把玩家傳過去，畫面會淡出淡入。射中牆面、射向天空，或掉到防掉落線以下，都算無效。
   - **防掉落**：玩家掉到防掉落線以下時，會被傳回上一個安全位置（出生點或上次傳送點）。
   - **要害**：4 個要害繞著守衛身體慢慢轉（`OrbitSpeed` 20°/s），全破就是「**擊敗**」。
-  - **出口** `BP_HuntExit`：深色門柱加發光門框，風格和大廳的門一致。走進門內或盯著它 2 秒（12 m 內）就是「**逃脫**」。
+  - **出口** `BP_HuntExit`：青藍色門框和發光面板，跟紅色場景成對比。走進門內或盯著它 2 秒（12 m 內）就是「**逃脫**」。
+    - **光柱**：從門口往上約 30 m 的半透明青色光柱（`M_HuntExitBeam`：Unlit、Additive、關閉 Apply Fogging，遠處穿過紅霧也看得到），NoCollision，不擋凝視和箭。
+    - **呼吸**：光柱、門框、發光面板和燈光約 2 秒一次明暗變化（材質用 Time 節點，燈光在 Tick 調亮度）。
+    - **文字**：門上方的 Widget（World 空間，永遠轉向玩家）顯示大字「出口」、中字「EXIT」、小字「盯住 2 秒逃脫」。
+    - **凝視進度條**：盯著出口時，文字下方的進度條（沿用 `WBP_Timer` 的白方塊風格，青色）會在 2 秒內填滿；移開視線就歸零。
+    - **特效**：`NS_HuntExitMotes`（由 `NS_HuntEmbers` 複製）青色光點從門口往上飄，每秒約 10 顆。
+  - **HUD 出口指引**：畫面邊緣有指向出口的箭頭和距離（例如「出口 35 m」）。出口在畫面中央約 15° 內時隱藏箭頭。
   - **失敗**：被守衛追上（150 cm 內），或 120 秒時間到。
   - **結束**：守衛凍結，HUD 和看板（`VICTORY`／`ESCAPED`／`DEFEATED`）顯示結果。勝利時只在玩家面前生成**返回門**（回 `L_Hub`）；失敗時只生成**重來門**（重新載入 `L_Hunt`）。凝視門 2 秒即可傳送。
 - **執行期才生成的物件**：
   - `BP_HuntGameMode` 在 BeginPlay 生成 `BP_HuntDirector`。
-  - `BP_HuntDirector` 負責：HUD（`WBP_HuntHUD`，World 空間跟著鏡頭）、凝視與能量、切換箭種、傳送箭、防掉落、把玩家放到 `HuntStart`、玩家貼地。
+  - `BP_HuntDirector` 負責：HUD（`WBP_HuntHUD`，World 空間跟著鏡頭）、出口指引（`WBP_HuntExitPointer`，鏡頭前 160 cm）、凝視與能量、切換箭種、傳送箭、防掉落、把玩家放到 `HuntStart`、玩家貼地。
   - 貼地規則：trace 打到比起點高 300 以上的東西時，保留原本的 Z。
 - **地形 trace 一律用 Complex collision**：`L_Hunt_Art` 的部分岩石有很大的 Simple collision，玩家和守衛都在它裡面。用 Simple trace 會一開始就判定撞到，所以要改用 Complex。
 - **防掉落線** = min(玩家起點地面, 守衛地面) − 500。玩家起點在約 9 m 高的岩台上，競技場地面在 Z≈0。照「起點 − 500」算的話，走下去打守衛也會被當成掉落，所以改成這個算法。
@@ -323,9 +329,11 @@ VIVE Cosmos 手把在 SteamVR 下會以 OpenXR 的控制器 Profile 送進 UE。
 - **核心資產**（`Content/Hunt/`）：
   - `Blueprints/BP_HuntGuardian`：`Hunt|Tuning` 可調 `Speed`、`StunTime` 3、`CatchRadius` 150、`StartDelay` 4、`ArrivalTime` 40、`OrbitSpeed` 20。
   - `Blueprints/BP_HuntDirector`：`Hunt|Tuning` 可調 `GazeAngle` 25、`GazeDrainTime` 6、`GazeRechargeTime` 8、`ArrowMaxTime` 3、`FallDepth` 500。
-  - `Blueprints/BP_HuntExit`：`GazeSeconds` 2、`EnterRadius` 140、`GazeRange` 1200。BeginPlay 時會自動貼地。
+  - `Blueprints/BP_HuntExit`：`GazeSeconds` 2、`EnterRadius` 140、`GazeRange` 1200。BeginPlay 時會自動貼地。元件：門框、發光面板、`Portal`、`ExitLight`（青色、不投影）、`Beam`、`Motes`、`Label`（`WBP_HuntExitLabel`）。
   - `Blueprints/BP_HuntGameMode`（`TimeLimit` 120、`RetryLevelName`；`DebugDriverPath` 只給自動測試用，必須保持空白）、`BP_HuntWeakPoint`、`BP_HuntBanner`。
   - `UI/WBP_HuntHUD`：訊息、剩餘秒數、凝視能量條、箭種、兩行提示。
+  - `UI/WBP_HuntExitLabel`（出口文字＋凝視進度條）、`UI/WBP_HuntExitPointer`（出口箭頭＋距離）。
+  - `Materials/M_HuntExitBeam`、`M_HuntExitPortal`、`M_HuntExitGlow`、`M_HuntExitFrame`；`FX/NS_HuntExitMotes`。
 - **主圖 `L_Hunt`** 的物件（都在 `Gameplay` 資料夾）：
   - `PlayerStart_Hunt`：位置由組員擺好，Yaw −130 面向守衛。
   - `Guardian (0, 0, 0)`、`Scoreboard`、`Banner`。
@@ -395,7 +403,7 @@ VIVE Cosmos 手把在 SteamVR 下會以 OpenXR 的控制器 Profile 送進 UE。
   - [ ] 射箭：按住扳機掃靶會出現鎖定環，放開後射出，分數會增加；結算後可以回大廳
   - [ ] 符文：轉頭時視角跟著動；左搖桿可以移動；能解開兩道石門；終點板站 3 秒回大廳
   - [ ] 斷崖：按住扳機 1 秒可以丟出鉤爪；故意掉落時，會重生在最近的安全平台；結算後可以回大廳
-  - [ ] 狩獵：大廳往右轉頭凝視第 4 道門進關；4 秒後守衛甦醒；盯住它會停下、能量耗盡後會再走；一般箭能讓它暫停；傳送箭能移動；破 4 個要害＝擊敗、進出口＝逃脫，兩者都只出現返回門；被抓到只出現重來門；幀率維持 72 FPS
+  - [ ] 狩獵：大廳往右轉頭凝視第 4 道門進關；4 秒後守衛甦醒；盯住它會停下、能量耗盡後會再走；一般箭能讓它暫停；傳送箭能移動；破 4 個要害＝擊敗、進出口＝逃脫，兩者都只出現返回門；遠處看得到青色光柱，盯出口時進度條會填滿、移開歸零，HUD 箭頭指向出口；被抓到只出現重來門；幀率維持 72 FPS
 - 排行榜（`BP_CliffScoreSave`）的資料存在本機 `Saved/SaveGames`，換電腦後會重置。
 
 ---

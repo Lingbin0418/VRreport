@@ -180,8 +180,16 @@ def check_hunt_assets():
     g = u.get_default_object(bp('BP_HuntGuardian').generated_class())
     assert g.get_editor_property('Speed') > 0 and g.get_editor_property('StunTime') == 3 and g.get_editor_property('CatchRadius') > 0
     assert g.get_editor_property('StartDelay') == 4, 'Guardian sleeps 4 s'
-    for fx in ('NS_HuntEmbers', 'NS_HuntWeakPointBurst'):
+    for fx in ('NS_HuntEmbers', 'NS_HuntWeakPointBurst', 'NS_HuntExitMotes'):
         assert u.load_asset('/Game/Hunt/FX/' + fx), f'Missing {fx}'
+    # Step 6.7: visible exit (cyan widget label + gaze bar, fog-free beam, HUD exit pointer)
+    for w in ('WBP_HuntExitLabel', 'WBP_HuntExitPointer'):
+        assert u.load_asset('/Game/Hunt/UI/' + w), f'Missing {w}'
+    for m in ('M_HuntExitFrame', 'M_HuntExitGlow', 'M_HuntExitPortal'):
+        assert u.load_asset('/Game/Hunt/Materials/' + m), f'Missing {m}'
+    beam = u.load_asset('/Game/Hunt/Materials/M_HuntExitBeam')
+    assert beam and beam.get_editor_property('shading_model') == u.MaterialShadingModel.MSM_UNLIT, 'Exit beam must be unlit'
+    assert not beam.get_editor_property('use_translucency_vertex_fog'), 'Exit beam must not apply fogging'
     log('  hunt_assets PASS hub', hub, 'retry', retry)
 
 check()
