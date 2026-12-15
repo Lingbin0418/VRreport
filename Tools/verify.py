@@ -2,7 +2,8 @@
 - Verifies zero missing /Game dependencies and zero leftover ObjectRedirectors across all assets
 - Compiles all Blueprints and checks zero on-screen debug PrintString/PrintText nodes
 - Audits VIVE Cosmos / OpenXR input bindings across IMC_Gaze, IMC_Runes, IMC_Weapon_Right
-- Verifies all 4 playable maps (/Game/Maps/L_Hub, L_Range, L_Runes, L_Cliff) + replaceable art sublevels (L_Hub_Art, L_Range_Art)
+- Verifies all 5 playable maps (/Game/Maps/L_Hub, L_Range, L_Runes, L_Cliff, L_Hunt) + replaceable art sublevels (L_Hub_Art, L_Range_Art)
+- L_Hunt is only loaded while it has no L_Hunt_Art sublevel (Fab art); after that its assets are checked without loading it
 - Runs 8-case unit verification on Cliff vanishing-platform safe respawn logic
 """
 from pathlib import Path
@@ -67,10 +68,16 @@ def check():
     assert not screen_debug, f'On-screen debug nodes still active: {screen_debug}'
     log('compiled_blueprints', bp_count, 'total_packages', len(paths))
 
-    # Verify all 4 playable maps
-    expected_maps = ['/Game/Maps/L_Hub', '/Game/Maps/L_Range', '/Game/Maps/L_Runes', '/Game/Maps/L_Cliff']
+    # Verify all 5 playable maps
+    expected_maps = ['/Game/Maps/L_Hub', '/Game/Maps/L_Range', '/Game/Maps/L_Runes', '/Game/Maps/L_Cliff', '/Game/Maps/L_Hunt']
     for mp in expected_maps:
         assert mp in paths, f'Missing map {mp}'
+        if mp == '/Game/Maps/L_Hunt':
+            check_hunt_assets()
+            hunt_deps = [str(d) for d in ar.get_dependencies(mp, deps_opt) or []]
+            if any(excluded(d) for d in hunt_deps):
+                log('WORLD', mp, 'not loaded (uses L_Hunt_Art / Fab art): asset checks only')
+                continue
         E.load_map(mp)
         actors = S.get_all_level_actors()
         log('WORLD', mp, 'actors', len(actors))
@@ -83,7 +90,7 @@ def check():
                 assert c.static_mesh and c.get_material(0) and str(c.get_collision_profile_name()) == 'NoCollision'
                 assert '/Game/Maps/L_Hub_Art' in a.get_path_name()
             gates = {str(a.get_editor_property('Destination')) for a in actors if a.get_class().get_name() == 'BP_TravelGate_C'}
-            assert gates == {'/Game/Maps/L_Range', '/Game/Maps/L_Runes', '/Game/Maps/L_Cliff'}, f'Bad hub gates: {gates}'
+            assert gates == {'/Game/Maps/L_Range', '/Game/Maps/L_Runes', '/Game/Maps/L_Cliff', '/Game/Maps/L_Hunt'}, f'Bad hub gates: {gates}'
             log('  hub_gates', sorted(gates))
 
         elif mp == '/Game/Maps/L_Range':
@@ -130,6 +137,40 @@ def check():
                 assert got == expect and last == route[expect - 1] and abs(v.x) + abs(v.y) < 1 and last.get_editor_property('bAvailable')
             S.destroy_actor(pawn)
             log('  cliff_hub', hub_name, 'respawn_8_cases PASS')
+
+        elif mp == '/Game/Maps/L_Hunt':
+            def of(cls): return [a for a in actors if a.get_class().get_name() == cls]
+            gm = u.get_editor_subsystem(u.UnrealEditorSubsystem).get_editor_world().get_world_settings().get_editor_property('default_game_mode')
+            assert gm and gm.get_name() == 'BP_HuntGameMode_C', f'Bad L_Hunt game mode: {gm}'
+            assert len(of('BP_HuntGuardian_C')) == 1 and len(of('BP_HuntBanner_C')) == 1 and len(of('PlayerStart')) == 1
+            roles = sorted(str(a.get_editor_property('SpotRole')) for a in of('BP_HuntSpot_C'))
+            assert roles == ['Retry', 'Return'], f'Bad hunt spots: {roles}'
+            assert len(of('BP_RangeHUD_C')) == 1, 'Missing hunt scoreboard'
+            own = [a for a in actors if '/Game/Maps/L_Hunt.' in a.get_path_name()]
+            assert not [a for a in own if a.get_class().get_name() == 'DirectionalLight'], 'L_Hunt must not add a DirectionalLight'
+            assert len([a for a in own if a.get_class().get_name() == 'ExponentialHeightFog']) == 1
+            ppv = [a for a in own if a.get_class().get_name() == 'PostProcessVolume']
+            assert len(ppv) == 1 and ppv[0].get_editor_property('unbound')
+            fx = [str(a.get_component_by_class(u.NiagaraComponent).get_asset().get_path_name()) for a in own if a.get_class().get_name() == 'NiagaraActor']
+            assert fx == ['/Game/Hunt/FX/NS_HuntEmbers.NS_HuntEmbers'], f'Bad hunt FX: {fx}'
+            log('  hunt_gm', gm.get_name(), 'spots', roles, 'fx', len(fx))
+
+def check_hunt_assets():
+    def bp(name): return u.load_asset('/Game/Hunt/Blueprints/' + name)
+    def range_cls(name): return u.load_asset('/Game/Range/Blueprints/' + name).generated_class()
+    # Level 4 reuses Level 1: the weak point is a BP_Target, the game mode a BP_RangeGameMode
+    assert u.MathLibrary.class_is_child_of(bp('BP_HuntWeakPoint').generated_class(), range_cls('BP_Target'))
+    gmbp = bp('BP_HuntGameMode')
+    assert u.MathLibrary.class_is_child_of(gmbp.generated_class(), range_cls('BP_RangeGameMode'))
+    cdo = u.get_default_object(gmbp.generated_class())
+    hub, retry = str(cdo.get_editor_property('HubLevelName')), str(cdo.get_editor_property('RetryLevelName'))
+    assert hub == '/Game/Maps/L_Hub' and retry == '/Game/Maps/L_Hunt', f'Bad hunt levels: {hub} {retry}'
+    assert cdo.get_editor_property('TimeLimit') > 0
+    g = u.get_default_object(bp('BP_HuntGuardian').generated_class())
+    assert g.get_editor_property('Speed') > 0 and g.get_editor_property('StunTime') > 0 and g.get_editor_property('CatchRadius') > 0
+    for fx in ('NS_HuntEmbers', 'NS_HuntWeakPointBurst'):
+        assert u.load_asset('/Game/Hunt/FX/' + fx), f'Missing {fx}'
+    log('  hunt_assets PASS hub', hub, 'retry', retry)
 
 check()
 log('VERIFY_ALL_PASS')
