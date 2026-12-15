@@ -18,3 +18,6 @@ Content/Collections/
 # Fab assets (each member adds them from their own Fab account)
 Content/VoxelWinter/
 Content/Fantastic_Village_Pack/
+
+# Fab: Inferno World (level 4 art sublevel L_Hunt_Art uses it; never read by AI)
+Content/Inferno_World_Free/

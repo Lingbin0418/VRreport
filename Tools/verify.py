@@ -18,12 +18,18 @@ E = u.EditorLoadingAndSavingUtils
 ar = u.AssetRegistryHelpers.get_asset_registry()
 ar.search_all_assets(True)
 
+# Fab content that the AI must never load or read (see CLAUDE.md), plus the level-4 art
+# sublevel built from it. These packages are skipped entirely, and references into them
+# are not reported as missing (other clones do not have the Fab folder).
+EXCLUDED = ('/Game/Inferno_World_Free', '/Game/Maps/L_Hunt_Art')
+def excluded(p): return any(p == e or p.startswith(e + '/') for e in EXCLUDED)
+
 def check():
     all_assets = ar.get_assets_by_path('/Game', recursive=True)
     redirectors = [str(a.package_name) for a in all_assets if str(a.asset_class_path.asset_name) == 'ObjectRedirector']
     assert not redirectors, f'Leftover redirectors: {redirectors}'
 
-    paths = sorted({str(a.package_name) for a in all_assets})
+    paths = sorted({str(a.package_name) for a in all_assets if not excluded(str(a.package_name))})
     deps_opt = u.AssetRegistryDependencyOptions(True, True, False, False, False)
     bp_count = 0
     missing = []
@@ -32,7 +38,7 @@ def check():
     for p in paths:
         for d in ar.get_dependencies(p, deps_opt) or []:
             ds = str(d)
-            if ds.startswith('/Game/') and ds not in paths:
+            if ds.startswith('/Game/') and ds not in paths and not excluded(ds):
                 missing.append((p, ds))
                 log('MISSING', p, ds)
         leaf = p.split('/')[-1]
