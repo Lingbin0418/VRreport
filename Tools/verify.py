@@ -143,8 +143,9 @@ def check():
             gm = u.get_editor_subsystem(u.UnrealEditorSubsystem).get_editor_world().get_world_settings().get_editor_property('default_game_mode')
             assert gm and gm.get_name() == 'BP_HuntGameMode_C', f'Bad L_Hunt game mode: {gm}'
             assert len(of('BP_HuntGuardian_C')) == 1 and len(of('BP_HuntBanner_C')) == 1 and len(of('PlayerStart')) == 1
-            roles = sorted(str(a.get_editor_property('SpotRole')) for a in of('BP_HuntSpot_C'))
-            assert roles == ['Retry', 'Return'], f'Bad hunt spots: {roles}'
+            roles = len(of('BP_HuntExit_C'))
+            assert roles == 1, f'L_Hunt needs exactly one BP_HuntExit: {roles}'
+            assert 'HuntStart' in [str(t) for t in of('PlayerStart')[0].get_editor_property('tags')]
             assert len(of('BP_RangeHUD_C')) == 1, 'Missing hunt scoreboard'
             own = [a for a in actors if '/Game/Maps/L_Hunt.' in a.get_path_name()]
             assert not [a for a in own if a.get_class().get_name() == 'DirectionalLight'], 'L_Hunt must not add a DirectionalLight'
@@ -153,7 +154,7 @@ def check():
             assert len(ppv) == 1 and ppv[0].get_editor_property('unbound')
             fx = [str(a.get_component_by_class(u.NiagaraComponent).get_asset().get_path_name()) for a in own if a.get_class().get_name() == 'NiagaraActor']
             assert fx == ['/Game/Hunt/FX/NS_HuntEmbers.NS_HuntEmbers'], f'Bad hunt FX: {fx}'
-            log('  hunt_gm', gm.get_name(), 'spots', roles, 'fx', len(fx))
+            log('  hunt_gm', gm.get_name(), 'exits', roles, 'fx', len(fx))
 
 def check_hunt_assets():
     def bp(name): return u.load_asset('/Game/Hunt/Blueprints/' + name)
@@ -165,9 +166,20 @@ def check_hunt_assets():
     cdo = u.get_default_object(gmbp.generated_class())
     hub, retry = str(cdo.get_editor_property('HubLevelName')), str(cdo.get_editor_property('RetryLevelName'))
     assert hub == '/Game/Maps/L_Hub' and retry == '/Game/Maps/L_Hunt', f'Bad hunt levels: {hub} {retry}'
-    assert cdo.get_editor_property('TimeLimit') > 0
+    assert cdo.get_editor_property('TimeLimit') == 120, 'Hunt total time must be 120 s'
+    assert str(cdo.get_editor_property('DebugDriverPath')) == '', 'Hunt debug driver hook must be empty'
+    # Step 6.6: proposal gameplay assets (director + HUD spawned at runtime, exit gate); old spots removed
+    assert not u.EditorAssetLibrary.does_asset_exist('/Game/Hunt/Blueprints/BP_HuntSpot'), 'BP_HuntSpot should be gone'
+    for name in ('BP_HuntDirector', 'BP_HuntExit'):
+        assert bp(name), f'Missing {name}'
+    assert u.load_asset('/Game/Hunt/UI/WBP_HuntHUD'), 'Missing WBP_HuntHUD'
+    d = u.get_default_object(bp('BP_HuntDirector').generated_class())
+    assert abs(d.get_editor_property('GazeAngle') - 25) < 0.01 and abs(d.get_editor_property('GazeDrainTime') - 6) < 0.01
+    x = u.get_default_object(bp('BP_HuntExit').generated_class())
+    assert abs(x.get_editor_property('GazeSeconds') - 2) < 0.01
     g = u.get_default_object(bp('BP_HuntGuardian').generated_class())
-    assert g.get_editor_property('Speed') > 0 and g.get_editor_property('StunTime') > 0 and g.get_editor_property('CatchRadius') > 0
+    assert g.get_editor_property('Speed') > 0 and g.get_editor_property('StunTime') == 3 and g.get_editor_property('CatchRadius') > 0
+    assert g.get_editor_property('StartDelay') == 4, 'Guardian sleeps 4 s'
     for fx in ('NS_HuntEmbers', 'NS_HuntWeakPointBurst'):
         assert u.load_asset('/Game/Hunt/FX/' + fx), f'Missing {fx}'
     log('  hunt_assets PASS hub', hub, 'retry', retry)

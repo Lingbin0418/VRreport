@@ -92,7 +92,7 @@
 | 射箭 | `L_Range` 裡右側的 `RETURN` 門（`BP_TravelGate`）＋結算後出現的返回門 | 門的 `Destination`；`BP_RangeGameMode` 的 `HubLevelName` |
 | 符文 | `L_Runes` 裡的終點發光板 `BP_RuneExitPad`（位置約 `-2280, -80, -10`） | `DestinationLevel` |
 | 斷崖 | `L_Cliff` 裡的 `BP_CliffManager`（Actor 名稱 `T3_TrialManager`） | `HubMapName`；重玩路徑在函式 `RetryTrial` |
-| 狩獵 | 勝負後在 `Spot_Return`（落敗時另在 `Spot_Retry`）生成的 `BP_LevelPortal` | `BP_HuntGameMode` 的 `HubLevelName`、`RetryLevelName` |
+| 狩獵 | 結束時在玩家面前生成的 `BP_LevelPortal`（勝利＝返回門，失敗＝重來門） | `BP_HuntGameMode` 的 `HubLevelName`、`RetryLevelName` |
 
 > 目前所有回程目標都是 `/Game/Maps/L_Hub`，所有入口目標都是 `/Game/Maps/L_Range`、`L_Runes`、`L_Cliff`、`L_Hunt`。如果之後要更改地圖名稱，**請在 UE 的 Content Browser 裡用 Rename**，不要直接在檔案總管改檔名。另外別忘了同步修改上述欄位，以及 `Config/DefaultEngine.ini`、`Config/DefaultGame.ini` 中的地圖路徑。
 
@@ -147,7 +147,8 @@ VR_Showcase/
     │   ├── Materials/           #   卡片風格、鉤爪、消失平台發光等材質
     │   └── Audio/               #   SFX_Cliff_*（發射、落地、墜落、成功、超時）
     ├── Hunt/                    # 第四關專屬
-    │   ├── Blueprints/          #   BP_HuntGameMode、BP_HuntGuardian、BP_HuntWeakPoint、BP_HuntSpot、BP_HuntBanner
+    │   ├── Blueprints/          #   BP_HuntGameMode、BP_HuntDirector、BP_HuntGuardian、BP_HuntWeakPoint、BP_HuntExit、BP_HuntBanner
+    │   ├── UI/                  #   WBP_HuntHUD（凝視能量、箭種、訊息）
     │   ├── Materials/           #   M_HuntWeakPoint（要害脈動發光）、M_HuntStone、M_HuntEmber、M_GlowHunt（大廳第 4 門框）
     │   └── FX/                  #   NS_HuntEmbers（飄散火星）、NS_HuntWeakPointBurst（要害爆散）
     ├── Environment/             # 自製低面數佈景
@@ -242,7 +243,7 @@ VIVE Cosmos 手把在 SteamVR 下會以 OpenXR 的控制器 Profile 送進 UE。
 | 01 射箭 | **按住右手扳機**→轉頭掃過飛靶鎖定→**放開扳機**射出追蹤箭 | 按住滑鼠左鍵→掃視→放開 |
 | 02 符文 | **左搖桿**往視線方向移動；**按住右扳機**鎖定符文、**放開**射擊 | `WASD` 移動，滑鼠左鍵按住／放開 |
 | 03 斷崖 | 看向**下一塊**岩台上的標記，**按住右扳機 1 秒**丟出鉤爪攀過去（紅色裂紋岩石是陷阱）；左搖桿左右可分段轉向 | 滑鼠對準標記，**按住空白鍵 1 秒**；結算後 `H` 回大廳、`R` 重玩 |
-| 04 狩獵 | 同射箭：**按住右扳機**→轉頭掃過守衛身上的發光要害鎖定→**放開**射出追蹤箭；沒鎖定時放開＝朝準心直射。勝負後凝視返回門（或重試門）2 秒 | 按住滑鼠左鍵→掃視→放開 |
+| 04 狩獵 | **盯住守衛**讓它停下（會消耗凝視能量）。**右手 A 鍵**（Vive 是右觸控板按下）切換箭種。一般箭：**按住右扳機**→掃過要害鎖定→**放開**齊射。傳送箭：放開扳機直射，射向地面就會傳送。盯著出口 2 秒或走進出口就是逃脫。結束後凝視返回門（勝利）或重來門（失敗）2 秒 | 盯住守衛用滑鼠；`Q`／右鍵切換箭種；左鍵按住→掃視→放開 |
 
 ---
 
@@ -297,24 +298,41 @@ VIVE Cosmos 手把在 SteamVR 下會以 OpenXR 的控制器 Profile 送進 UE。
 
 ### 04 狩獵 Hunt｜`Content/Maps/L_Hunt`
 
-- **玩法**：一座約 3 公尺高的石像守衛（`BP_HuntGuardian`）從競技場中央 `(0, 0, 0)` 朝玩家緩慢直線走來（90 cm/s，不用 NavMesh，開場 2 秒後起步）。它的胸口、頭、左右肩共 **4 個發光要害**（`BP_HuntWeakPoint`），都在正面和側面，從玩家位置都看得到。
-  - 射中要害：要害爆散（`NS_HuntWeakPointBurst`），守衛**暈眩 3 秒**（全身亮橘光、停下）。
-  - 4 個要害全破：**勝利**，看板顯示 `VICTORY`，`Spot_Return` 出現返回門。
-  - 守衛走到玩家 150 cm 內，或 90 秒時間到：**落敗**，看板顯示 `DEFEATED`，`Spot_Return` 出現返回門，`Spot_Retry` 出現重試門（重新載入 `L_Hunt`）。
-  - 守衛身體不擋箭，只有要害會被射中。點射（不鎖定直接放開）和鎖定追蹤箭都能打中要害。
+- **玩法（proposal「別移開視線」）**：石像守衛（`BP_HuntGuardian`）會一直朝玩家逼近。用一般箭射要害讓它暫停，用傳送箭移動。**打敗守衛**或**逃到出口**都算過關。
+  - **開場**：玩家在 `PlayerStart_Hunt`（Tag `HuntStart`）出生並面向守衛。前 4 秒守衛沉睡，不動，眼睛和裂縫是暗的。4 秒到了或玩家先射中它，守衛就會甦醒：眼睛亮起、身體震一下、播放低吼，HUD 顯示「它發現你了！」。**倒數 120 秒從甦醒開始算**。
+  - **凝視停止**：守衛在視線中央約 25° 內、而且沒被遮住時會停下；移開視線它就繼續靠近。
+  - **凝視能量**：HUD 上的進度條。盯著守衛時會消耗，約 6 秒耗完；移開視線時回充，約 8 秒充滿。耗盡後進度條變紅，就算看著也停不住，要回充到一半才恢復。
+  - **兩種箭**：桌機按 `Q` 或滑鼠右鍵切換；VR 按右手 A 鍵（Vive 系列是右觸控板按下），HUD 會顯示目前的箭種。
+    - **一般箭**：沿用鎖定齊射。命中要害時守衛**暫停 3 秒**，暫停期間不消耗凝視能量。
+    - **傳送箭**：直射一支，射中朝上的地面（法線 z ≥ 0.7）就把玩家傳過去，畫面會淡出淡入。射中牆面、射向天空，或掉到防掉落線以下，都算無效。
+  - **防掉落**：玩家掉到防掉落線以下時，會被傳回上一個安全位置（出生點或上次傳送點）。
+  - **要害**：4 個要害繞著守衛身體慢慢轉（`OrbitSpeed` 20°/s），全破就是「**擊敗**」。
+  - **出口** `BP_HuntExit`：深色門柱加發光門框，風格和大廳的門一致。走進門內或盯著它 2 秒（12 m 內）就是「**逃脫**」。
+  - **失敗**：被守衛追上（150 cm 內），或 120 秒時間到。
+  - **結束**：守衛凍結，HUD 和看板（`VICTORY`／`ESCAPED`／`DEFEATED`）顯示結果。勝利時只在玩家面前生成**返回門**（回 `L_Hub`）；失敗時只生成**重來門**（重新載入 `L_Hunt`）。凝視門 2 秒即可傳送。
+- **執行期才生成的物件**：
+  - `BP_HuntGameMode` 在 BeginPlay 生成 `BP_HuntDirector`。
+  - `BP_HuntDirector` 負責：HUD（`WBP_HuntHUD`，World 空間跟著鏡頭）、凝視與能量、切換箭種、傳送箭、防掉落、把玩家放到 `HuntStart`、玩家貼地。
+  - 貼地規則：trace 打到比起點高 300 以上的東西時，保留原本的 Z。
+- **地形 trace 一律用 Complex collision**：`L_Hunt_Art` 的部分岩石有很大的 Simple collision，玩家和守衛都在它裡面。用 Simple trace 會一開始就判定撞到，所以要改用 Complex。
+- **防掉落線** = min(玩家起點地面, 守衛地面) − 500。玩家起點在約 9 m 高的岩台上，競技場地面在 Z≈0。照「起點 − 500」算的話，走下去打守衛也會被當成掉落，所以改成這個算法。
 - **沿用第一關（不複製）**：
-  - `BP_GazePawn`＋`AC_LockOn`＋`BP_Arrow`：射擊與鎖定。
-  - `BP_HuntWeakPoint` 繼承 `BP_Target`：鎖定、被箭擊中後 `Shatter`。
-  - `BP_HuntGameMode` 繼承 `BP_RangeGameMode`：計時、計分、結算、返回門、`WBP_RangeHUD` 看板。覆寫的 `EndGame`、`SpawnReturnPortal` 重寫了父類別邏輯（MCP 無法建立 Parent 呼叫節點），改父類別時請一併檢查。
-- **核心資產**（`Content/Hunt/Blueprints/`）：
-  - `BP_HuntGuardian`：基本形狀拼成的守衛。`Hunt|Tuning` 分類可調 `Speed`、`StunTime`、`CatchRadius`、`StartDelay`；要害位置由帶 `WeakPoint` 標籤的 `WP_*` 場景元件決定，增減元件就能改要害數量。
-  - `BP_HuntWeakPoint`、`BP_HuntGameMode`（`TimeLimit` 90、`RetryLevelName`）。
-  - `BP_HuntSpot`：位置標記（`SpotRole` = `Return`／`Retry`）。
-  - `BP_HuntBanner`：勝負大字。
-- **主圖 `L_Hunt`** 的物件（都在 `Gameplay` 資料夾，可各自手動對位）：`PlayerStart_Hunt (-1700, 0, 100)`、`Guardian (0, 0, 0)`、`Scoreboard`、`Spot_Return`、`Spot_Retry`、`Banner`。
-- **氣氛**（`Atmosphere` 資料夾，全部在 `L_Hunt`）：紅色 `Hunt_Fog`（Exponential Height Fog）、Unbound 的 `Hunt_PostProcess`（自動曝光夾在 EV100 1.5–4、Bias -0.5，加強對比與暗角，Lumen GI／反射關閉）、`Hunt_Embers`（`NS_HuntEmbers`，每秒 18 顆、存活 5–8 秒）。**沒有新增 Directional Light**，光源由佈景子關卡提供。
-- **暫時物件**（`Temp` 資料夾）：`Temp_Floor`、`Temp_Light`，加入 `L_Hunt_Art` 後請刪除。
-- **佈景子關卡 `L_Hunt_Art`**：使用 Fab 的 `Inferno_World_Free`，由組員手動加入。加入之後 `Tools/verify.py` 不再載入 `L_Hunt`，只檢查資產。
+  - `BP_GazePawn`＋`AC_LockOn`＋`BP_Arrow`：射擊與鎖定。切到傳送箭時，`MaxLocks` 設成 0，放開後直射一支，由 Director 接管那支箭。
+  - `BP_HuntWeakPoint` 繼承 `BP_Target`。
+  - `BP_HuntGameMode` 繼承 `BP_RangeGameMode`。覆寫了 `BeginPlay`（不立刻倒數）、`EndGame`（三種結果）、`SpawnReturnPortal`（只生一道門，放在玩家面前）。MCP 無法建立 Parent 呼叫節點，父類別的對應邏輯是抄寫過來的，改父類別時請一併檢查。
+- **核心資產**（`Content/Hunt/`）：
+  - `Blueprints/BP_HuntGuardian`：`Hunt|Tuning` 可調 `Speed`、`StunTime` 3、`CatchRadius` 150、`StartDelay` 4、`ArrivalTime` 40、`OrbitSpeed` 20。
+  - `Blueprints/BP_HuntDirector`：`Hunt|Tuning` 可調 `GazeAngle` 25、`GazeDrainTime` 6、`GazeRechargeTime` 8、`ArrowMaxTime` 3、`FallDepth` 500。
+  - `Blueprints/BP_HuntExit`：`GazeSeconds` 2、`EnterRadius` 140、`GazeRange` 1200。BeginPlay 時會自動貼地。
+  - `Blueprints/BP_HuntGameMode`（`TimeLimit` 120、`RetryLevelName`；`DebugDriverPath` 只給自動測試用，必須保持空白）、`BP_HuntWeakPoint`、`BP_HuntBanner`。
+  - `UI/WBP_HuntHUD`：訊息、剩餘秒數、凝視能量條、箭種、兩行提示。
+- **主圖 `L_Hunt`** 的物件（都在 `Gameplay` 資料夾）：
+  - `PlayerStart_Hunt`：位置由組員擺好，Yaw −130 面向守衛。
+  - `Guardian (0, 0, 0)`、`Scoreboard`、`Banner`。
+  - `Exit`（`BP_HuntExit`）：暫放在守衛另一側 30 m 的 `(-1926, -2300)`，之後請手動調整。
+  - 舊的 `Spot_Return`／`Spot_Retry` 已移除。
+- **氣氛**（`Atmosphere` 資料夾）：紅色 `Hunt_Fog`、Unbound 的 `Hunt_PostProcess`、`Hunt_Embers`。沒有新增 Directional Light。
+- **佈景子關卡 `L_Hunt_Art`**：使用 Fab 的 `Inferno_World_Free`，不進版控。加入這個子關卡後，`Tools/verify.py` 不再載入 `L_Hunt`，只檢查資產。
 
 ---
 
@@ -327,7 +345,7 @@ VIVE Cosmos 手把在 SteamVR 下會以 OpenXR 的控制器 Profile 送進 UE。
 3. 在主圖擺放新的場景，**但不要刪除或移動以下遊戲物件**：
    - `L_Range`：`PlayerStart`、4 個 `Formation_*`、計分看板、`RETURN` 門。地面高度請保持在 `Z ≈ 500` 左右。
    - `L_Hub`：`Start_Hub`、四道 `BP_TravelGate`。不要讓建築或樹擋住出生點看向四道門的視線。
-   - `L_Hunt`：`Gameplay` 資料夾的 6 個物件；地面請保持在 `Z ≈ 0`（守衛水平移動，不會貼地）。
+   - `L_Hunt`：`Gameplay` 資料夾的物件（`PlayerStart_Hunt` 要保留 Tag `HuntStart`）。守衛、出口、玩家都會用 Complex trace 自動貼地。
 4. 完成後執行 `Test-Travel.ps1`，確認五條路線都還能通過。
 
 詳細步驟請見 [Docs/Handoff.md](Docs/Handoff.md)。
@@ -377,7 +395,7 @@ VIVE Cosmos 手把在 SteamVR 下會以 OpenXR 的控制器 Profile 送進 UE。
   - [ ] 射箭：按住扳機掃靶會出現鎖定環，放開後射出，分數會增加；結算後可以回大廳
   - [ ] 符文：轉頭時視角跟著動；左搖桿可以移動；能解開兩道石門；終點板站 3 秒回大廳
   - [ ] 斷崖：按住扳機 1 秒可以丟出鉤爪；故意掉落時，會重生在最近的安全平台；結算後可以回大廳
-  - [ ] 狩獵：大廳往右轉頭凝視第 4 道門進關；鎖定 4 個要害能勝利；站著不動會被抓到落敗；重試門和返回門都能用；幀率維持 72 FPS
+  - [ ] 狩獵：大廳往右轉頭凝視第 4 道門進關；4 秒後守衛甦醒；盯住它會停下、能量耗盡後會再走；一般箭能讓它暫停；傳送箭能移動；破 4 個要害＝擊敗、進出口＝逃脫，兩者都只出現返回門；被抓到只出現重來門；幀率維持 72 FPS
 - 排行榜（`BP_CliffScoreSave`）的資料存在本機 `Saved/SaveGames`，換電腦後會重置。
 
 ---
