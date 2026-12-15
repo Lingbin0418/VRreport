@@ -1,0 +1,20 @@
+VR_Showcase_UE58.zip 打包資訊
+================================
+
+打包來源   level4-wip 分支，commit 7113bf5（Add Level 4 Fab art (team-private)）
+打包日期   2026-12-16
+放進 repo  commit 453332b（Release: rebuild ZIP from level4-wip）
+
+檔案數     397 個（和 7113bf5 的專案檔案相同，不含 .git 和 Release/）
+解壓後     144,898,749 bytes（約 138 MB）
+ZIP 大小   87,641,933 bytes（約 84 MB）
+SHA-256    5b90f0cea446b36554c9d7f8c41a71ccd8a4f643f7e9edf8ecdda57543a5bc49
+
+內容
+- 四關都有：01 射箭 Range、02 符文 Runes、03 斷崖 Cliff、04 狩獵 Hunt，以及大廳 L_Hub
+- 含第 4 關佈景：Content/Maps/L_Hunt_Art.umap 和 Content/Inferno_World_Free/（101 個檔案）
+- 所有 .uasset／.umap 都是實際內容，不是 Git LFS 指標檔，不用裝 git 也能開
+- final_exam.uproject 和 commit 版本相同（沒有 MCP 外掛）
+- 不含 Saved/、Intermediate/、DerivedDataCache/（開啟專案時會自動產生）
+
+修改分支內容後，請重新打包 ZIP，並更新這個檔案。
