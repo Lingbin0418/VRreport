@@ -54,7 +54,20 @@
                                回到大廳 L_Hub
 ```
 
-三關彼此獨立，玩家可以依任意順序遊玩，每一關結束後都會回到大廳。
+```text
+   大廳右側第 4 道門（03 CLIFF 再往右）
+              ▼
+   ┌────────────────────────────┐
+   │ 04 HUNT 狩獵試煉           │
+   │ /Game/Maps/L_Hunt          │
+   │ 射爆石像守衛的 4 個要害    │
+   └─────────────┬──────────────┘
+                 │ 勝負後凝視返回門（落敗另有重試門）
+                 ▼
+           回到大廳 L_Hub
+```
+
+四關彼此獨立，玩家可以依任意順序遊玩，每一關結束後都會回到大廳。
 
 ---
 
@@ -68,6 +81,7 @@
 | **01 射箭 Range** | `Content/Maps/L_Range`，佈景子關卡 `L_Range_Art` | `Content/Range/` | `BP_RangeGameMode`／`BP_GazePawn` | 大廳**左前方**的 `BP_TravelGate`（Destination = `/Game/Maps/L_Range`） |
 | **02 符文 Runes** | `Content/Maps/L_Runes` | `Content/Runes/`、`Content/Fab/`（埃及神殿素材） | `BP_XRGameMode`／`BP_RunePawn`（自動接管玩家 0） | 大廳**中央上方**的 `BP_TravelGate`（Destination = `/Game/Maps/L_Runes`） |
 | **03 斷崖 Cliff** | `Content/Maps/L_Cliff`（含 `L_Cliff_BuiltData` 光照資料） | `Content/Cliff/`、`Content/LP_RocksandCliffs/`（岩石素材） | 專案預設 `BP_XRGameMode`／XR 範本 VR Pawn；流程由 `BP_CliffManager` 控制 | 大廳**右前方**的 `BP_TravelGate`（Destination = `/Game/Maps/L_Cliff`） |
+| **04 狩獵 Hunt** | `Content/Maps/L_Hunt`，佈景子關卡 `L_Hunt_Art`（由組員手動加入） | `Content/Hunt/`；佈景用 `Content/Inferno_World_Free/`（Fab，已被 `.gitignore` 排除） | `BP_HuntGameMode`（繼承 `BP_RangeGameMode`）／`BP_GazePawn` | 大廳**右側**（Cliff 再往右）的 `Gate_Hunt`（Destination = `/Game/Maps/L_Hunt`） |
 
 ### 各關「回大廳」的設定位置
 
@@ -78,8 +92,9 @@
 | 射箭 | `L_Range` 裡右側的 `RETURN` 門（`BP_TravelGate`）＋結算後出現的返回門 | 門的 `Destination`；`BP_RangeGameMode` 的 `HubLevelName` |
 | 符文 | `L_Runes` 裡的終點發光板 `BP_RuneExitPad`（位置約 `-2280, -80, -10`） | `DestinationLevel` |
 | 斷崖 | `L_Cliff` 裡的 `BP_CliffManager`（Actor 名稱 `T3_TrialManager`） | `HubMapName`；重玩路徑在函式 `RetryTrial` |
+| 狩獵 | 勝負後在 `Spot_Return`（落敗時另在 `Spot_Retry`）生成的 `BP_LevelPortal` | `BP_HuntGameMode` 的 `HubLevelName`、`RetryLevelName` |
 
-> 目前所有回程目標都是 `/Game/Maps/L_Hub`，所有入口目標都是 `/Game/Maps/L_Range`、`L_Runes`、`L_Cliff`。如果之後要更改地圖名稱，**請在 UE 的 Content Browser 裡用 Rename**，不要直接在檔案總管改檔名。另外別忘了同步修改上述欄位，以及 `Config/DefaultEngine.ini`、`Config/DefaultGame.ini` 中的地圖路徑。
+> 目前所有回程目標都是 `/Game/Maps/L_Hub`，所有入口目標都是 `/Game/Maps/L_Range`、`L_Runes`、`L_Cliff`、`L_Hunt`。如果之後要更改地圖名稱，**請在 UE 的 Content Browser 裡用 Rename**，不要直接在檔案總管改檔名。另外別忘了同步修改上述欄位，以及 `Config/DefaultEngine.ini`、`Config/DefaultGame.ini` 中的地圖路徑。
 
 ---
 
@@ -108,7 +123,8 @@ VR_Showcase/
     │   ├── L_Range_Art.umap     #   第一關佈景子關卡（自製雪地，可整個替換）
     │   ├── L_Runes.umap         #   第二關符文神殿
     │   ├── L_Cliff.umap         #   第三關斷崖
-    │   └── L_Cliff_BuiltData.uasset
+    │   ├── L_Cliff_BuiltData.uasset
+    │   └── L_Hunt.umap          #   第四關狩獵（遊戲邏輯＋氣氛；佈景子關卡 L_Hunt_Art 由組員手動加入）
     ├── Shared/                  # 全組共用
     │   ├── BP_GazeGameMode      #   大廳 GameMode
     │   ├── Gaze/                #   BP_TravelGate（凝視傳送門）、BP_LevelPortal、BP_Timer、WBP_Timer、BP_InteractiveBase
@@ -130,6 +146,10 @@ VR_Showcase/
     │   │                        #   BP_CliffGazeRing、BP_CliffReturnPortal、BP_CliffScoreSave
     │   ├── Materials/           #   卡片風格、鉤爪、消失平台發光等材質
     │   └── Audio/               #   SFX_Cliff_*（發射、落地、墜落、成功、超時）
+    ├── Hunt/                    # 第四關專屬
+    │   ├── Blueprints/          #   BP_HuntGameMode、BP_HuntGuardian、BP_HuntWeakPoint、BP_HuntSpot、BP_HuntBanner
+    │   ├── Materials/           #   M_HuntWeakPoint（要害脈動發光）、M_HuntStone、M_HuntEmber、M_GlowHunt（大廳第 4 門框）
+    │   └── FX/                  #   NS_HuntEmbers（飄散火星）、NS_HuntWeakPointBurst（要害爆散）
     ├── Environment/             # 自製低面數佈景
     │   ├── Hub/                 #   SM_Hub_*（村莊）
     │   ├── Range/               #   SM_Range_*（雪地）
@@ -222,6 +242,7 @@ VIVE Cosmos 手把在 SteamVR 下會以 OpenXR 的控制器 Profile 送進 UE。
 | 01 射箭 | **按住右手扳機**→轉頭掃過飛靶鎖定→**放開扳機**射出追蹤箭 | 按住滑鼠左鍵→掃視→放開 |
 | 02 符文 | **左搖桿**往視線方向移動；**按住右扳機**鎖定符文、**放開**射擊 | `WASD` 移動，滑鼠左鍵按住／放開 |
 | 03 斷崖 | 看向**下一塊**岩台上的標記，**按住右扳機 1 秒**丟出鉤爪攀過去（紅色裂紋岩石是陷阱）；左搖桿左右可分段轉向 | 滑鼠對準標記，**按住空白鍵 1 秒**；結算後 `H` 回大廳、`R` 重玩 |
+| 04 狩獵 | 同射箭：**按住右扳機**→轉頭掃過守衛身上的發光要害鎖定→**放開**射出追蹤箭；沒鎖定時放開＝朝準心直射。勝負後凝視返回門（或重試門）2 秒 | 按住滑鼠左鍵→掃視→放開 |
 
 ---
 
@@ -229,8 +250,8 @@ VIVE Cosmos 手把在 SteamVR 下會以 OpenXR 的控制器 Profile 送進 UE。
 
 ### 大廳 Hub｜`Content/Maps/L_Hub`
 
-- **玩法**：玩家站在村莊中央的圓形石磚廣場上，前方約 4.5 公尺處有三道門，分別是 `01 RANGE`、`02 RUNES`、`03 CLIFF`。凝視門中央的發光圓點 2 秒即可進入關卡。
-- **主圖 `L_Hub`**：只放遊戲邏輯，包括出生點 `Start_Hub` 和三個 `BP_TravelGate`（`Content/Shared/Gaze/BP_TravelGate`）。
+- **玩法**：玩家站在村莊中央的圓形石磚廣場上，周圍約 4.5 公尺處有四道門，分別是 `01 RANGE`、`02 RUNES`、`03 CLIFF`、`04 HUNT`（第 4 道在 Cliff 右邊，玩家需往右轉頭）。凝視門中央的發光圓點 2 秒即可進入關卡。
+- **主圖 `L_Hub`**：只放遊戲邏輯，包括出生點 `Start_Hub` 和四個 `BP_TravelGate`（`Content/Shared/Gaze/BP_TravelGate`）。第 4 道門 `Gate_Hunt` 位於 `(-16, 450, 135)`、Yaw 92°，門框是 `Travel/Stage` 裡的 `Stage_ChainDark`／`Stage_HuntGlow`，招牌是 `Sign_04   HUNT`。
 - **佈景子關卡 `L_Hub_Art`**：放自製村莊（`Content/Environment/Hub/SM_Hub_*`）和外圈岩山。這個子關卡設為 Always Loaded，可以整個移除替換。
 - **凝視邏輯**：`BP_TravelGate` 每個 Tick 從玩家相機發出視線；對準時累積計時，滿 2 秒就呼叫 `OpenLevel(Destination)`。
 
@@ -274,6 +295,27 @@ VIVE Cosmos 手把在 SteamVR 下會以 OpenXR 的控制器 Profile 送進 UE。
 - **結算**：登頂或時間到後會顯示成績（`BP_CliffScoreSave` 負責儲存紀錄），並出現返回門 `BP_CliffReturnPortal`，凝視 2 秒回大廳。
 - **核心**：`BP_CliffManager`（場景中的 Actor 名稱是 `T3_TrialManager`），它的 `RoutePlatforms` 陣列定義了路線順序。
 
+### 04 狩獵 Hunt｜`Content/Maps/L_Hunt`
+
+- **玩法**：一座約 3 公尺高的石像守衛（`BP_HuntGuardian`）從競技場中央 `(0, 0, 0)` 朝玩家緩慢直線走來（90 cm/s，不用 NavMesh，開場 2 秒後起步）。它的胸口、頭、左右肩共 **4 個發光要害**（`BP_HuntWeakPoint`），都在正面和側面，從玩家位置都看得到。
+  - 射中要害：要害爆散（`NS_HuntWeakPointBurst`），守衛**暈眩 3 秒**（全身亮橘光、停下）。
+  - 4 個要害全破：**勝利**，看板顯示 `VICTORY`，`Spot_Return` 出現返回門。
+  - 守衛走到玩家 150 cm 內，或 90 秒時間到：**落敗**，看板顯示 `DEFEATED`，`Spot_Return` 出現返回門，`Spot_Retry` 出現重試門（重新載入 `L_Hunt`）。
+  - 守衛身體不擋箭，只有要害會被射中。點射（不鎖定直接放開）和鎖定追蹤箭都能打中要害。
+- **沿用第一關（不複製）**：
+  - `BP_GazePawn`＋`AC_LockOn`＋`BP_Arrow`：射擊與鎖定。
+  - `BP_HuntWeakPoint` 繼承 `BP_Target`：鎖定、被箭擊中後 `Shatter`。
+  - `BP_HuntGameMode` 繼承 `BP_RangeGameMode`：計時、計分、結算、返回門、`WBP_RangeHUD` 看板。覆寫的 `EndGame`、`SpawnReturnPortal` 重寫了父類別邏輯（MCP 無法建立 Parent 呼叫節點），改父類別時請一併檢查。
+- **核心資產**（`Content/Hunt/Blueprints/`）：
+  - `BP_HuntGuardian`：基本形狀拼成的守衛。`Hunt|Tuning` 分類可調 `Speed`、`StunTime`、`CatchRadius`、`StartDelay`；要害位置由帶 `WeakPoint` 標籤的 `WP_*` 場景元件決定，增減元件就能改要害數量。
+  - `BP_HuntWeakPoint`、`BP_HuntGameMode`（`TimeLimit` 90、`RetryLevelName`）。
+  - `BP_HuntSpot`：位置標記（`SpotRole` = `Return`／`Retry`）。
+  - `BP_HuntBanner`：勝負大字。
+- **主圖 `L_Hunt`** 的物件（都在 `Gameplay` 資料夾，可各自手動對位）：`PlayerStart_Hunt (-1700, 0, 100)`、`Guardian (0, 0, 0)`、`Scoreboard`、`Spot_Return`、`Spot_Retry`、`Banner`。
+- **氣氛**（`Atmosphere` 資料夾，全部在 `L_Hunt`）：紅色 `Hunt_Fog`（Exponential Height Fog）、Unbound 的 `Hunt_PostProcess`（自動曝光夾在 EV100 1.5–4、Bias -0.5，加強對比與暗角，Lumen GI／反射關閉）、`Hunt_Embers`（`NS_HuntEmbers`，每秒 18 顆、存活 5–8 秒）。**沒有新增 Directional Light**，光源由佈景子關卡提供。
+- **暫時物件**（`Temp` 資料夾）：`Temp_Floor`、`Temp_Light`，加入 `L_Hunt_Art` 後請刪除。
+- **佈景子關卡 `L_Hunt_Art`**：使用 Fab 的 `Inferno_World_Free`，由組員手動加入。加入之後 `Tools/verify.py` 不再載入 `L_Hunt`，只檢查資產。
+
 ---
 
 ## 8. 如何替換場景美術（組長必讀）
@@ -284,7 +326,8 @@ VIVE Cosmos 手把在 SteamVR 下會以 OpenXR 的控制器 Profile 送進 UE。
 2. 開啟 `L_Range`（或 `L_Hub`）→ 選單 **Window → Levels** → 在 `L_Range_Art`（或 `L_Hub_Art`）上按右鍵 → **Remove Level**。
 3. 在主圖擺放新的場景，**但不要刪除或移動以下遊戲物件**：
    - `L_Range`：`PlayerStart`、4 個 `Formation_*`、計分看板、`RETURN` 門。地面高度請保持在 `Z ≈ 500` 左右。
-   - `L_Hub`：`Start_Hub`、三道 `BP_TravelGate`。不要讓建築或樹擋住出生點看向三道門的視線。
+   - `L_Hub`：`Start_Hub`、四道 `BP_TravelGate`。不要讓建築或樹擋住出生點看向四道門的視線。
+   - `L_Hunt`：`Gameplay` 資料夾的 6 個物件；地面請保持在 `Z ≈ 0`（守衛水平移動，不會貼地）。
 4. 完成後執行 `Test-Travel.ps1`，確認五條路線都還能通過。
 
 詳細步驟請見 [Docs/Handoff.md](Docs/Handoff.md)。
@@ -296,7 +339,7 @@ VIVE Cosmos 手把在 SteamVR 下會以 OpenXR 的控制器 Profile 送進 UE。
 在專案根目錄用 PowerShell 執行以下指令（UE 安裝在其他位置時，請修改 `-UE` 參數的路徑）：
 
 ```powershell
-# 1) 全專案檢查：資產相依、45 個藍圖編譯、畫面除錯字、輸入綁定、4 張地圖、碎板重生 8 種情境
+# 1) 全專案檢查：資產相依、藍圖編譯、畫面除錯字、輸入綁定、5 張地圖（L_Hunt 加入佈景子關卡後只查資產）、碎板重生 8 種情境
 & "D:\Epic Games\UE_5.8\Engine\Binaries\Win64\UnrealEditor-Cmd.exe" "$PWD\final_exam.uproject" -run=pythonscript -script="$PWD\Tools\verify.py" -unattended -nullrhi -nosplash
 # 結果寫在 Saved\verify.txt，最後一行應為 VERIFY_ALL_PASS
 
@@ -334,6 +377,7 @@ VIVE Cosmos 手把在 SteamVR 下會以 OpenXR 的控制器 Profile 送進 UE。
   - [ ] 射箭：按住扳機掃靶會出現鎖定環，放開後射出，分數會增加；結算後可以回大廳
   - [ ] 符文：轉頭時視角跟著動；左搖桿可以移動；能解開兩道石門；終點板站 3 秒回大廳
   - [ ] 斷崖：按住扳機 1 秒可以丟出鉤爪；故意掉落時，會重生在最近的安全平台；結算後可以回大廳
+  - [ ] 狩獵：大廳往右轉頭凝視第 4 道門進關；鎖定 4 個要害能勝利；站著不動會被抓到落敗；重試門和返回門都能用；幀率維持 72 FPS
 - 排行榜（`BP_CliffScoreSave`）的資料存在本機 `Saved/SaveGames`，換電腦後會重置。
 
 ---
