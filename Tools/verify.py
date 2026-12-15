@@ -162,13 +162,6 @@ def check():
             assert roles == 1, f'L_Hunt needs exactly one BP_HuntExit: {roles}'
             assert 'HuntStart' in [str(t) for t in of('PlayerStart')[0].get_editor_property('tags')]
             assert len(of('BP_RangeHUD_C')) == 0, 'L_Hunt must not keep the Level-1 scoreboard'
-            patch = [a for a in actors if 'HuntHolePatch' in [str(t) for t in a.get_editor_property('tags')]]
-            assert len(patch) == 35, f'L_Hunt hole patch pieces: {len(patch)}'
-            for a in patch:
-                c = a.get_component_by_class(u.StaticMeshComponent)
-                assert c.get_material(0).get_name() == 'M_HuntStone', f'Bad hole patch material on {a.get_actor_label()}'
-                assert c.get_collision_enabled() == u.CollisionEnabled.QUERY_AND_PHYSICS
-                assert abs(a.get_actor_location().z + a.get_actor_scale3d().z * 50 - 1490) < 1, 'Hole patch top must stay at z 1490'
             own = [a for a in actors if '/Game/Maps/L_Hunt.' in a.get_path_name()]
             assert not [a for a in own if a.get_class().get_name() == 'DirectionalLight'], 'L_Hunt must not add a DirectionalLight'
             assert len([a for a in own if a.get_class().get_name() == 'ExponentialHeightFog']) == 1
@@ -176,7 +169,7 @@ def check():
             assert len(ppv) == 1 and ppv[0].get_editor_property('unbound')
             fx = [str(a.get_component_by_class(u.NiagaraComponent).get_asset().get_path_name()) for a in own if a.get_class().get_name() == 'NiagaraActor']
             assert fx == ['/Game/Hunt/FX/NS_HuntEmbers.NS_HuntEmbers'], f'Bad hunt FX: {fx}'
-            log('  hunt_gm', gm.get_name(), 'exits', roles, 'fx', len(fx), 'hole_patch', len(patch))
+            log('  hunt_gm', gm.get_name(), 'exits', roles, 'fx', len(fx))
 
 def check_hunt_assets():
     def bp(name): return u.load_asset('/Game/Hunt/Blueprints/' + name)

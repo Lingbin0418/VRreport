@@ -262,7 +262,7 @@ VIVE Cosmos 手把在 SteamVR 下會以 OpenXR 的控制器 Profile 送進 UE。
 - **村長 `VillageElder`**（`Content/Shared/NPC/BP_VillageElder`）：在出生點右前方約 2.5 m、偏 23°（`(230, -98, -10)`），夾在 RANGE 和 RUNES 兩道門中間，不擋視線，也離每道門的凝視點 20° 以上。
   - 外型：用基本形狀拼成，約 1.75 m：斗篷、兜帽、發光的眼睛、鬍子、木杖和暖光燈籠，配色沿用村莊材質（Teal／Sage／Brass／Wood）。全部 NoCollision。
   - 動作：待機時微微呼吸，說話時身體輕輕搖擺，燈籠的點光源會輕微閃爍，身體一直轉向玩家。
-  - 對話框：頭上的 World Space Widget `WBP_ElderDialog`，名牌「村長」。台詞一字一字打出（每秒 16 字），配上引擎內建的 `VR_click1` 輕敲音。
+  - 對話框：頭上的 World Space Widget `WBP_ElderDialog`，名牌「村長」。框的大小跟著文字變（寬 800 px 內換行，底邊固定在頭頂上方 Z 215），長台詞不會被切掉。台詞一字一字打出（每秒 16 字），配上引擎內建的 `VR_click1` 輕敲音。
   - 說話規則：
     - 第一次進大廳：1 秒後自動說 4 句開場白，每句約 4 秒。
     - 從關卡回來且有新過關：自動說一句進度台詞。
@@ -366,7 +366,7 @@ VIVE Cosmos 手把在 SteamVR 下會以 OpenXR 的控制器 Profile 送進 UE。
   - `Guardian`：組員擺在 `(-774, 2946, 940)`；`Banner`。
   - `Exit`（`BP_HuntExit`）：組員擺在 `(-2019, -1685, 1498)`，Yaw 50。
   - 第一關的計分看板 `Scoreboard`（`BP_RangeHUD`）已移除，verify 會檢查 L_Hunt 裡沒有它。
-  - `Gameplay/HolePatch`：35 塊 `/Engine/BasicShapes/Cube`（材質 `M_HuntStone`、Tag `HuntHolePatch`），補起出口下方、地圖中間那個沒有地面的大洞（約 X −2580～80、Y −2780～680）。頂面統一在 Z 1490，厚 200。位置是用 PIE 裡由上往下的 Complex line trace 掃格子（每 100 cm 一格，只記錄有沒有打到和高度）算出來的。
+  - 地圖中間（出口下方）的洞由組員手動補好。
   - 舊的 `Spot_Return`／`Spot_Retry` 已移除。
 - **氣氛**（`Atmosphere` 資料夾）：紅色 `Hunt_Fog`、Unbound 的 `Hunt_PostProcess`、`Hunt_Embers`。沒有新增 Directional Light。
 - **佈景子關卡 `L_Hunt_Art`**：使用 Fab 的 `Inferno_World_Free`，不進版控。加入這個子關卡後，`Tools/verify.py` 不再載入 `L_Hunt`，只檢查資產。
@@ -422,7 +422,8 @@ VIVE Cosmos 手把在 SteamVR 下會以 OpenXR 的控制器 Profile 送進 UE。
 | 畫面 | 關閉所有藍圖的 PrintString／PrintText 畫面除錯字 |
 | 美術 | 清除大廳裡誤放的雪山巨石、重疊門框和外露的黑色底板；清除射箭關的空殼特效物件；15 個佈景材質補上 Roughness／Metallic |
 | 效能 | 改用 DX11，關閉 Ray Tracing、Substrate 和 SkinCache Shader，目標平台只留 Windows，首次開啟的編譯時間明顯縮短 |
-| 第 4 關 | 移除誤留的第一關計分看板；用 35 塊深色石台補起出口下方、地圖中間的大洞（頂面 Z 1490）。岩漿出局規則先不做 |
+| 第 4 關 | 移除誤留的第一關計分看板；地圖中間的洞由組員手動補好。岩漿出局規則先不做 |
+| 大廳 | 村長對話框改成依文字自動調整大小（`Draw at Desired Size`，寬度固定換行），底邊固定在頭上；原本 250 px 高，第三行會被切掉 |
 
 ---
 
