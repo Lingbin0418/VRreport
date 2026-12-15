@@ -57,17 +57,19 @@
 ```text
    大廳右側第 4 道門（03 CLIFF 再往右）
               ▼
-   ┌────────────────────────────┐
-   │ 04 HUNT 狩獵試煉           │
-   │ /Game/Maps/L_Hunt          │
-   │ 射爆石像守衛的 4 個要害    │
-   └─────────────┬──────────────┘
+   ┌──────────────────────────────────────────────────────┐
+   │ 04 HUNT 狩獵試煉                                     │
+   │ /Game/Maps/L_Hunt                                    │
+   │ 別移開視線：凝視停住守衛、傳送箭逃到出口或擊破要害   │
+   └─────────────┬────────────────────────────────────────┘
                  │ 勝負後凝視返回門（落敗另有重試門）
                  ▼
            回到大廳 L_Hub
 ```
 
 四關彼此獨立，玩家可以依任意順序遊玩，每一關結束後都會回到大廳。
+
+過關會記在 `BP_EndfieldGameInstance`（只存在記憶體，重開遊戲就歸零）。回到大廳時，村長 NPC 會說出新的進度，已過關的門上方會亮起金色勾勾；四關全過後大廳燈籠全亮，並顯示「村莊管理員」稱號。
 
 ---
 
@@ -117,7 +119,7 @@ VR_Showcase/
 │   └── verify.py                # 全專案自動驗證腳本（見第 9 節）
 └── Content/
     ├── Maps/                    # ★ 所有地圖
-    │   ├── L_Hub.umap           #   大廳（遊戲邏輯：出生點、三道入口門）
+    │   ├── L_Hub.umap           #   大廳（遊戲邏輯：出生點、四道入口門、村長、過關標記）
     │   ├── L_Hub_Art.umap       #   大廳佈景子關卡（自製村莊，可整個替換）
     │   ├── L_Range.umap         #   第一關射箭（遊戲邏輯：出生點、4 組靶陣、計分板、返回門）
     │   ├── L_Range_Art.umap     #   第一關佈景子關卡（自製雪地，可整個替換）
@@ -129,7 +131,9 @@ VR_Showcase/
     │   ├── BP_GazeGameMode      #   大廳 GameMode
     │   ├── Gaze/                #   BP_TravelGate（凝視傳送門）、BP_LevelPortal、BP_Timer、WBP_Timer、BP_InteractiveBase
     │   ├── Player/              #   BP_GazePawn（凝視玩家）、IMC_Gaze、IA_Draw、IA_GazeLook、WBP_Crosshair
-    │   └── Materials/           #   發光、傳送門全息等共用材質
+    │   ├── Materials/           #   發光、傳送門全息等共用材質
+    │   ├── Progress/            #   BP_EndfieldGameInstance（過關進度）、BP_GateClearMark（門上的勾勾）、WBP_VillageTitle、M_ClearMark
+    │   └── NPC/                 #   BP_VillageElder（村長）、WBP_ElderDialog、WBP_ElderGaze、M_WarmLanternGlow、NS_ElderCelebrate
     ├── Range/                   # 第一關專屬
     │   ├── Blueprints/          #   BP_RangeGameMode、BP_RangeHUD、BP_Formation、BP_Target、BP_Arrow、AC_LockOn
     │   ├── Materials/           #   靶與箭的全息材質、鎖定環
@@ -255,6 +259,29 @@ VIVE Cosmos 手把在 SteamVR 下會以 OpenXR 的控制器 Profile 送進 UE。
 - **主圖 `L_Hub`**：只放遊戲邏輯，包括出生點 `Start_Hub` 和四個 `BP_TravelGate`（`Content/Shared/Gaze/BP_TravelGate`）。第 4 道門 `Gate_Hunt` 位於 `(-16, 450, 135)`、Yaw 92°，門框是 `Travel/Stage` 裡的 `Stage_ChainDark`／`Stage_HuntGlow`，招牌是 `Sign_04   HUNT`。
 - **佈景子關卡 `L_Hub_Art`**：放自製村莊（`Content/Environment/Hub/SM_Hub_*`）和外圈岩山。這個子關卡設為 Always Loaded，可以整個移除替換。
 - **凝視邏輯**：`BP_TravelGate` 每個 Tick 從玩家相機發出視線；對準時累積計時，滿 2 秒就呼叫 `OpenLevel(Destination)`。
+- **村長 `VillageElder`**（`Content/Shared/NPC/BP_VillageElder`）：在出生點右前方約 2.5 m、偏 23°（`(230, -98, -10)`），夾在 RANGE 和 RUNES 兩道門中間，不擋視線，也離每道門的凝視點 20° 以上。
+  - 外型：用基本形狀拼成，約 1.75 m：斗篷、兜帽、發光的眼睛、鬍子、木杖和暖光燈籠，配色沿用村莊材質（Teal／Sage／Brass／Wood）。全部 NoCollision。
+  - 動作：待機時微微呼吸，說話時身體輕輕搖擺，燈籠的點光源會輕微閃爍，身體一直轉向玩家。
+  - 對話框：頭上的 World Space Widget `WBP_ElderDialog`，名牌「村長」。台詞一字一字打出（每秒 16 字），配上引擎內建的 `VR_click1` 輕敲音。
+  - 說話規則：
+    - 第一次進大廳：1 秒後自動說 4 句開場白，每句約 4 秒。
+    - 從關卡回來且有新過關：自動說一句進度台詞。
+    - 凝視村長 1.5 秒（頭上出現藍色進度條，樣式同 `WBP_Timer`）：說目前進度。說完要先移開視線，才能再觸發。
+    - 彩蛋：進度說完後再凝視，說彩蛋台詞。之後進度和彩蛋輪流出現。
+    - 村長說話時，四道門照樣可以凝視。
+  - 結局：四關全過時說結局台詞，同時大廳燈籠（`HubArt_Lantern`，Tag `HubLantern`）換成暖色發光材質、噴一次暖色粒子（`NS_ElderCelebrate`，約 60 顆），並在村長上方顯示「村莊管理員」。之後每次回大廳，燈籠和稱號都會保持點亮。
+- **過關標記 `ClearMark_1_Range`～`ClearMark_4_Hunt`**（`BP_GateClearMark`，`TrialIndex` 1–4）：金色發光勾勾，放在每道門的上方（RUNES 門在下方）。只有該關過關才會顯示，會上下浮動並轉向玩家。這裡沒用 3D 文字的 ★，因為字型不一定有這個字。
+- **過關進度 `BP_EndfieldGameInstance`**（`Config/DefaultEngine.ini` 的 `GameInstanceClass`）：存 4 個過關旗標，以及「村長上次說到哪」（`IntroDone`、`NewClear`、`LastCleared`、`EasterNext`、`Celebrated`）。只存在記憶體，重開遊戲就歸零。
+  - 各關在「過關那一刻」呼叫 `Get Game Instance → Cast To BP_EndfieldGameInstance → MarkCleared(關卡編號)`。組員的關卡只多了下表這一個呼叫，玩法和其他邏輯都沒有動：
+
+    | 關卡 | 藍圖 | 新增的函式 | 呼叫位置 | 條件 |
+    |---|---|---|---|---|
+    | 1 射箭 | `Content/Range/Blueprints/BP_RangeGameMode` | `RecordTrialClear` → `MarkCleared(1)` | `EndGame` 裡印出結算之後、`SpawnReturnPortal` 之前 | `Stars >= 1` |
+    | 2 符文 | `Content/Runes/Blueprints/BP_RuneExitPad` | `RecordTrialClear` → `MarkCleared(2)` | `ProceedToLevel` 事件裡、`OpenLevel` 之前（站滿 3 秒、回大廳前） | 無 |
+    | 3 斷崖 | `Content/Cliff/Blueprints/BP_CliffManager` | `RecordTrialClear` → `MarkCleared(3)` | `CompleteTrial`（登頂成功）設好 `bIsFinished` 之後 | 無 |
+    | 4 狩獵 | `Content/Hunt/Blueprints/BP_HuntGameMode` | `RecordHuntClear` → `MarkCleared(4)` | `EndGame` 印出結果之後 | `bVictory`（擊破或逃脫） |
+
+  - `BP_HuntGameMode` 雖然繼承 `BP_RangeGameMode`，但它覆寫了 `EndGame` 且沒有呼叫父類別，所以第 4 關不會被記成第 1 關。實測：狩獵失敗不記錄，逃脫或擊破只記 `trial cleared 4`。
 
 ### 01 射箭 Range｜`Content/Maps/L_Range`
 
@@ -352,7 +379,7 @@ VIVE Cosmos 手把在 SteamVR 下會以 OpenXR 的控制器 Profile 送進 UE。
 2. 開啟 `L_Range`（或 `L_Hub`）→ 選單 **Window → Levels** → 在 `L_Range_Art`（或 `L_Hub_Art`）上按右鍵 → **Remove Level**。
 3. 在主圖擺放新的場景，**但不要刪除或移動以下遊戲物件**：
    - `L_Range`：`PlayerStart`、4 個 `Formation_*`、計分看板、`RETURN` 門。地面高度請保持在 `Z ≈ 500` 左右。
-   - `L_Hub`：`Start_Hub`、四道 `BP_TravelGate`。不要讓建築或樹擋住出生點看向四道門的視線。
+   - `L_Hub`：`Start_Hub`、四道 `BP_TravelGate`、`VillageElder`、四個 `ClearMark_*`。不要讓建築或樹擋住出生點看向四道門的視線。替換燈籠時，新燈籠要加上 Tag `HubLantern`，結局時才會亮起。
    - `L_Hunt`：`Gameplay` 資料夾的物件（`PlayerStart_Hunt` 要保留 Tag `HuntStart`）。守衛、出口、玩家都會用 Complex trace 自動貼地。
 4. 完成後執行 `Test-Travel.ps1`，確認五條路線都還能通過。
 
@@ -365,7 +392,7 @@ VIVE Cosmos 手把在 SteamVR 下會以 OpenXR 的控制器 Profile 送進 UE。
 在專案根目錄用 PowerShell 執行以下指令（UE 安裝在其他位置時，請修改 `-UE` 參數的路徑）：
 
 ```powershell
-# 1) 全專案檢查：資產相依、藍圖編譯、畫面除錯字、輸入綁定、5 張地圖（L_Hunt 加入佈景子關卡後只查資產）、碎板重生 8 種情境
+# 1) 全專案檢查：資產相依、藍圖編譯、畫面除錯字、輸入綁定、5 張地圖（L_Hunt 加入佈景子關卡後只查資產）、碎板重生 8 種情境、過關進度與村長
 & "D:\Epic Games\UE_5.8\Engine\Binaries\Win64\UnrealEditor-Cmd.exe" "$PWD\final_exam.uproject" -run=pythonscript -script="$PWD\Tools\verify.py" -unattended -nullrhi -nosplash
 # 結果寫在 Saved\verify.txt，最後一行應為 VERIFY_ALL_PASS
 
@@ -386,6 +413,7 @@ VIVE Cosmos 手把在 SteamVR 下會以 OpenXR 的控制器 Profile 送進 UE。
 | 結構 | 原本 6–7 層的路徑（如 `Archery/Levels/LingBin/Level_2/...`、`Trials/Trial03/...`、`LV_Archery/...`）改為 `Maps / Shared / Range / Runes / Cliff / Environment`，並清除 108 個 Redirector |
 | 換圖 | 大廳三道門、射箭返回門與 `HubLevelName`、符文終點板、斷崖 `HubMapName` 與 `RetryTrial`，全部改為新的地圖路徑 |
 | 大廳 | 入口改為凝視 2 秒觸發（移開即歸零），避免誤觸 |
+| 進度 | 新增 `BP_EndfieldGameInstance` 記錄四關過關、村長 NPC 對話（開場／進度／彩蛋／結局）、門上過關標記、全破後燈籠全亮與「村莊管理員」稱號 |
 | 符文 | 終點傳送板的碰撞範圍擴大並置中（95×95×125）；`BP_RunePawn` 修正戴頭顯時轉頭畫面不動的問題 |
 | 斷崖 | 碎板重生改成退回最近一塊仍存在的平台（8 種情境自動測試通過） |
 | 輸入 | 三組 IMC 補齊各 OpenXR Profile 的扳機 Click／Axis 和搖桿 DeadZone，並調整優先權，避免和 VR 範本的輸入衝突 |

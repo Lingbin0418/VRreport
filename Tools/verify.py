@@ -7,6 +7,7 @@
 - Runs 8-case unit verification on Cliff vanishing-platform safe respawn logic
 """
 from pathlib import Path
+import math
 import unreal as u
 
 root = Path(u.Paths.convert_relative_path_to_full(u.Paths.project_dir()))
@@ -92,6 +93,20 @@ def check():
             gates = {str(a.get_editor_property('Destination')) for a in actors if a.get_class().get_name() == 'BP_TravelGate_C'}
             assert gates == {'/Game/Maps/L_Range', '/Game/Maps/L_Runes', '/Game/Maps/L_Cliff', '/Game/Maps/L_Hunt'}, f'Bad hub gates: {gates}'
             log('  hub_gates', sorted(gates))
+            # Step 6.9: village elder near the spawn, one clear mark per gate, tagged lanterns
+            start = next(a for a in actors if a.get_actor_label() == 'Start_Hub')
+            elders = [a for a in actors if a.get_class().get_name() == 'BP_VillageElder_C']
+            assert len(elders) == 1, f'Expected 1 village elder, got {len(elders)}'
+            assert str(elders[0].get_editor_property('DebugDriverPath')) == '', 'Elder debug driver hook must be empty'
+            off = elders[0].get_actor_location() - start.get_actor_location()
+            dist = (off.x ** 2 + off.y ** 2) ** 0.5
+            ang = abs(math.degrees(math.atan2(off.y, off.x)) - start.get_actor_rotation().yaw)
+            assert 200 <= dist <= 300 and ang <= 40, f'Elder must be 2-3 m from spawn within 40 deg: {dist:.0f} cm {ang:.1f} deg'
+            marks = sorted(a.get_editor_property('TrialIndex') for a in actors if a.get_class().get_name() == 'BP_GateClearMark_C')
+            assert marks == [1, 2, 3, 4], f'Bad gate clear marks: {marks}'
+            lanterns = [a for a in actors if 'HubLantern' in [str(t) for t in a.get_editor_property('tags')]]
+            assert len(lanterns) == 1 and lanterns[0].get_actor_label() == 'HubArt_Lantern', 'HubArt_Lantern needs tag HubLantern'
+            log('  hub_elder', round(dist), 'cm', round(ang, 1), 'deg  marks', marks)
 
         elif mp == '/Game/Maps/L_Range':
             art = [a for a in actors if a.get_actor_label().startswith('RangeArt_')]
@@ -192,5 +207,29 @@ def check_hunt_assets():
     assert not beam.get_editor_property('use_translucency_vertex_fog'), 'Exit beam must not apply fogging'
     log('  hunt_assets PASS hub', hub, 'retry', retry)
 
+def check_progress_assets():
+    # Step 6.9: trial progress in BP_EndfieldGameInstance (memory only), elder NPC assets
+    gi_path = '/Game/Shared/Progress/BP_EndfieldGameInstance.BP_EndfieldGameInstance_C'
+    gi_cls = str(u.get_default_object(u.GameMapsSettings).get_editor_property('game_instance_class').export_text())
+    assert gi_path in gi_cls, f'GameInstanceClass must be BP_EndfieldGameInstance: {gi_cls}'
+    for p in ('/Game/Shared/Progress/BP_EndfieldGameInstance', '/Game/Shared/Progress/BP_GateClearMark',
+              '/Game/Shared/Progress/WBP_VillageTitle', '/Game/Shared/Progress/M_ClearMark',
+              '/Game/Shared/NPC/BP_VillageElder', '/Game/Shared/NPC/WBP_ElderDialog', '/Game/Shared/NPC/WBP_ElderGaze',
+              '/Game/Shared/NPC/M_WarmLanternGlow', '/Game/Shared/NPC/NS_ElderCelebrate'):
+        assert u.load_asset(p), f'Missing {p}'
+    elder = u.get_default_object(u.load_asset('/Game/Shared/NPC/BP_VillageElder').generated_class())
+    assert abs(elder.get_editor_property('GazeSeconds') - 1.5) < 0.01, 'Elder gaze must be 1.5 s'
+    assert str(elder.get_editor_property('DebugDriverPath')) == '', 'Elder debug driver hook must be empty'
+    # each level records its clear through one function; the call site is the moment of clearing
+    for bp_path, fn in (('/Game/Range/Blueprints/BP_RangeGameMode', 'RecordTrialClear'),
+                        ('/Game/Runes/Blueprints/BP_RuneExitPad', 'RecordTrialClear'),
+                        ('/Game/Cliff/Blueprints/BP_CliffManager', 'RecordTrialClear'),
+                        ('/Game/Hunt/Blueprints/BP_HuntGameMode', 'RecordHuntClear')):
+        u.load_asset(bp_path)
+        name = bp_path.split('/')[-1]
+        assert u.find_object(None, f'{bp_path}.{name}:{fn}'), f'{name} missing {fn}'
+    log('  progress_assets PASS', gi_cls)
+
+check_progress_assets()
 check()
 log('VERIFY_ALL_PASS')
