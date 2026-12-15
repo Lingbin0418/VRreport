@@ -48,7 +48,7 @@
    │ /Game/Maps/L_Range │ │ /Game/Maps/L_Runes   │ │ /Game/Maps/L_Cliff   │
    │ 60 秒鎖定射擊飛靶  │ │ 射擊符文解開兩道石門 │ │ 鉤爪跳躍登頂、限時   │
    └─────────┬──────────┘ └──────────┬───────────┘ └──────────┬───────────┘
-             │ 結算後凝視返回門      │ 站上終點傳送板 3 秒    │ 結算後凝視返回門
+             │ 結算後凝視返回門      │ 凝視終點傳送板 2 秒    │ 結算後凝視返回門
              └───────────────────────┴────────────────────────┘
                                      ▼
                                回到大廳 L_Hub
@@ -245,7 +245,7 @@ VIVE Cosmos 手把在 SteamVR 下會以 OpenXR 的控制器 Profile 送進 UE。
 |---|---|---|
 | 大廳 | 轉頭凝視入口圓點 2 秒（移開視線就歸零） | 滑鼠轉視角凝視 2 秒 |
 | 01 射箭 | **按住右手扳機**→轉頭掃過飛靶鎖定→**放開扳機**射出追蹤箭 | 按住滑鼠左鍵→掃視→放開 |
-| 02 符文 | **左搖桿**往視線方向移動；**按住右扳機**鎖定符文、**放開**射擊 | `WASD` 移動，滑鼠左鍵按住／放開 |
+| 02 符文 | **左搖桿**往視線方向移動；**按住右扳機**鎖定符文、**放開**射擊；走進終點後凝視傳送板 2 秒回大廳 | `WASD` 移動，滑鼠左鍵按住／放開；滑鼠對準傳送板 2 秒 |
 | 03 斷崖 | 看向**下一塊**岩台上的標記，**按住右扳機 1 秒**丟出鉤爪攀過去（紅色裂紋岩石是陷阱）；左搖桿左右可分段轉向 | 滑鼠對準標記，**按住空白鍵 1 秒**；結算後 `H` 回大廳、`R` 重玩 |
 | 04 狩獵 | **盯住守衛**讓它停下（會消耗凝視能量）。**右手 A 鍵**（Vive 是右觸控板按下）切換箭種。一般箭：**按住右扳機**→掃過要害鎖定→**放開**齊射。傳送箭：放開扳機直射，射向地面就會傳送。盯著出口 2 秒或走進出口就是逃脫。結束後凝視返回門（勝利）或重來門（失敗）2 秒 | 盯住守衛用滑鼠；`Q`／右鍵切換箭種；左鍵按住→掃視→放開 |
 
@@ -272,12 +272,12 @@ VIVE Cosmos 手把在 SteamVR 下會以 OpenXR 的控制器 Profile 送進 UE。
   - 結局：四關全過時說結局台詞，同時大廳燈籠（`HubArt_Lantern`，Tag `HubLantern`）換成暖色發光材質、噴一次暖色粒子（`NS_ElderCelebrate`，約 60 顆），並在村長上方顯示「村莊管理員」。之後每次回大廳，燈籠和稱號都會保持點亮。
 - **過關標記 `ClearMark_1_Range`～`ClearMark_4_Hunt`**（`BP_GateClearMark`，`TrialIndex` 1–4）：金色發光勾勾，放在每道門的上方（RUNES 門在下方）。只有該關過關才會顯示，會上下浮動並轉向玩家。這裡沒用 3D 文字的 ★，因為字型不一定有這個字。
 - **過關進度 `BP_EndfieldGameInstance`**（`Config/DefaultEngine.ini` 的 `GameInstanceClass`）：存 4 個過關旗標，以及「村長上次說到哪」（`IntroDone`、`NewClear`、`LastCleared`、`EasterNext`、`Celebrated`）。只存在記憶體，重開遊戲就歸零。
-  - 各關在「過關那一刻」呼叫 `Get Game Instance → Cast To BP_EndfieldGameInstance → MarkCleared(關卡編號)`。組員的關卡只多了下表這一個呼叫，玩法和其他邏輯都沒有動：
+  - 各關在「過關那一刻」呼叫 `Get Game Instance → Cast To BP_EndfieldGameInstance → MarkCleared(關卡編號)`。組員的關卡只多了下表這一個呼叫（例外：第 2 關的終點傳送板依使用者要求改成凝視觸發，見「02 符文」）：
 
     | 關卡 | 藍圖 | 新增的函式 | 呼叫位置 | 條件 |
     |---|---|---|---|---|
     | 1 射箭 | `Content/Range/Blueprints/BP_RangeGameMode` | `RecordTrialClear` → `MarkCleared(1)` | `EndGame` 裡印出結算之後、`SpawnReturnPortal` 之前 | `Stars >= 1` |
-    | 2 符文 | `Content/Runes/Blueprints/BP_RuneExitPad` | `RecordTrialClear` → `MarkCleared(2)` | `ProceedToLevel` 事件裡、`OpenLevel` 之前（站滿 3 秒、回大廳前） | 無 |
+    | 2 符文 | `Content/Runes/Blueprints/BP_RuneExitPad` | `RecordTrialClear` → `MarkCleared(2)` | `ProceedToLevel` 事件裡、`OpenLevel` 之前（凝視滿 2 秒、回大廳前） | 無 |
     | 3 斷崖 | `Content/Cliff/Blueprints/BP_CliffManager` | `RecordTrialClear` → `MarkCleared(3)` | `CompleteTrial`（登頂成功）設好 `bIsFinished` 之後 | 無 |
     | 4 狩獵 | `Content/Hunt/Blueprints/BP_HuntGameMode` | `RecordHuntClear` → `MarkCleared(4)` | `EndGame` 印出結果之後 | `bVictory`（擊破或逃脫） |
 
@@ -305,7 +305,7 @@ VIVE Cosmos 手把在 SteamVR 下會以 OpenXR 的控制器 Profile 送進 UE。
 - **玩法**：玩家在埃及神殿中移動，依照石板（`BP_HintTablet`）的提示，用鎖定射擊的方式點亮正確的符文（`BP_RuneTarget`）：
   - 第一區由 `BP_RuneManagerZone1` 和 `BP_RuneZone1` 判定，解開後石門 `BP_TempleDoor` 打開。
   - 第二區由 `BP_RuneManagerZone2` 和 `BP_RuneZone2` 判定。
-  - 走到終點傳送板 `BP_RuneExitPad`，站滿 3 秒（`WBP_ExitCountdown` 會倒數）就回到大廳。中途離開會取消倒數。
+  - 走進終點門後，**凝視**終點傳送板 `BP_RuneExitPad` 2 秒（`WBP_ExitCountdown` 會倒數）就回到大廳，移開視線就歸零。不使用碰撞：每個 Tick 從玩家相機往視線方向打 Visibility line trace（`GazeRange` 30 m），落點在發光板 `padMesh` 的範圍內（水平 ±30 cm、垂直 ±60 cm 容差）就算在看。門關著時視線會被門擋住，所以不能從起點直接看過去跳關。可調 `GazeSeconds`（預設 2）、`GazeRange`（預設 3000）。
 - **玩家**：`BP_RunePawn` 會自動接管玩家。在 `BeginPlay` 裡判斷 `IsHeadMountedDisplayEnabled`：
   - 有接頭顯：由頭顯直接控制視角，並設定為眼睛高度。
   - 沒接頭顯：使用滑鼠視角。
@@ -424,6 +424,7 @@ VIVE Cosmos 手把在 SteamVR 下會以 OpenXR 的控制器 Profile 送進 UE。
 | 效能 | 改用 DX11，關閉 Ray Tracing、Substrate 和 SkinCache Shader，目標平台只留 Windows，首次開啟的編譯時間明顯縮短 |
 | 第 4 關 | 移除誤留的第一關計分看板；地圖中間（出口下方）的洞由組員在 `L_Hunt` 手動補好並提交。岩漿出局規則先不做 |
 | 大廳 | 村長對話框改成依文字自動調整大小（`Draw at Desired Size`，寬度固定換行），底邊固定在頭上；原本 250 px 高，第三行會被切掉 |
+| 符文 | 終點傳送板 `BP_RuneExitPad` 改成凝視 2 秒觸發，不再使用碰撞（移除 `TriggerBox` 和計時器）；門關著時視線被擋住，不能跳關 |
 
 ---
 

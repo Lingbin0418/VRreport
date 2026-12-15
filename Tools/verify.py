@@ -129,8 +129,11 @@ def check():
             assert len(pads) == 1
             dest = str(pads[0].get_editor_property('DestinationLevel'))
             assert dest == '/Game/Maps/L_Hub', f'Bad rune pad dest: {dest}'
-            ext = pads[0].get_component_by_class(u.BoxComponent).get_scaled_box_extent()
-            log('  runes_exit_pad', dest, 'extent', (round(ext.x, 1), round(ext.y, 1), round(ext.z, 1)))
+            assert pads[0].get_component_by_class(u.BoxComponent) is None, 'Rune exit pad must be gaze-only (no trigger box)'
+            secs = pads[0].get_editor_property('GazeSeconds')
+            rng = pads[0].get_editor_property('GazeRange')
+            assert abs(secs - 2.0) < 0.01 and rng >= 1000, f'Bad rune pad gaze settings: {secs} s, {rng} cm'
+            log('  runes_exit_pad', dest, 'gaze', secs, 's range', rng)
 
         elif mp == '/Game/Maps/L_Cliff':
             mgr = next(a for a in actors if a.get_class().get_name() == 'BP_CliffManager_C')
