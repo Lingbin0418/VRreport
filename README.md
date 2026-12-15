@@ -342,7 +342,7 @@ VIVE Cosmos 手把在 SteamVR 下會以 OpenXR 的控制器 Profile 送進 UE。
     - **特效**：`NS_HuntExitMotes`（由 `NS_HuntEmbers` 複製）青色光點從門口往上飄，每秒約 10 顆。
   - **HUD 出口指引**：畫面邊緣有指向出口的箭頭和距離（例如「出口 35 m」）。出口在畫面中央約 15° 內時隱藏箭頭。
   - **失敗**：被守衛追上（150 cm 內），或 120 秒時間到。
-  - **結束**：守衛凍結，HUD 和看板（`VICTORY`／`ESCAPED`／`DEFEATED`）顯示結果。勝利時只在玩家面前生成**返回門**（回 `L_Hub`）；失敗時只生成**重來門**（重新載入 `L_Hunt`）。凝視門 2 秒即可傳送。
+  - **結束**：守衛凍結，HUD 顯示結果（第 4 關不放第一關的計分看板）。勝利時只在玩家面前生成**返回門**（回 `L_Hub`）；失敗時只生成**重來門**（重新載入 `L_Hunt`）。凝視門 2 秒即可傳送。
 - **執行期才生成的物件**：
   - `BP_HuntGameMode` 在 BeginPlay 生成 `BP_HuntDirector`。
   - `BP_HuntDirector` 負責：HUD（`WBP_HuntHUD`，World 空間跟著鏡頭）、出口指引（`WBP_HuntExitPointer`，鏡頭前 160 cm）、凝視與能量、切換箭種、傳送箭、防掉落、把玩家放到 `HuntStart`、玩家貼地。
@@ -362,9 +362,11 @@ VIVE Cosmos 手把在 SteamVR 下會以 OpenXR 的控制器 Profile 送進 UE。
   - `UI/WBP_HuntExitLabel`（出口文字＋凝視進度條）、`UI/WBP_HuntExitPointer`（出口箭頭＋距離）。
   - `Materials/M_HuntExitBeam`、`M_HuntExitPortal`、`M_HuntExitGlow`、`M_HuntExitFrame`；`FX/NS_HuntExitMotes`。
 - **主圖 `L_Hunt`** 的物件（都在 `Gameplay` 資料夾）：
-  - `PlayerStart_Hunt`：位置由組員擺好，Yaw −130 面向守衛。
-  - `Guardian (0, 0, 0)`、`Scoreboard`、`Banner`。
-  - `Exit`（`BP_HuntExit`）：暫放在守衛另一側 30 m 的 `(-1926, -2300)`，之後請手動調整。
+  - `PlayerStart_Hunt`：組員擺在 `(1490, 2193, 1613)`，Yaw −130。
+  - `Guardian`：組員擺在 `(-774, 2946, 940)`；`Banner`。
+  - `Exit`（`BP_HuntExit`）：組員擺在 `(-2019, -1685, 1498)`，Yaw 50。
+  - 第一關的計分看板 `Scoreboard`（`BP_RangeHUD`）已移除，verify 會檢查 L_Hunt 裡沒有它。
+  - `Gameplay/HolePatch`：35 塊 `/Engine/BasicShapes/Cube`（材質 `M_HuntStone`、Tag `HuntHolePatch`），補起出口下方、地圖中間那個沒有地面的大洞（約 X −2580～80、Y −2780～680）。頂面統一在 Z 1490，厚 200。位置是用 PIE 裡由上往下的 Complex line trace 掃格子（每 100 cm 一格，只記錄有沒有打到和高度）算出來的。
   - 舊的 `Spot_Return`／`Spot_Retry` 已移除。
 - **氣氛**（`Atmosphere` 資料夾）：紅色 `Hunt_Fog`、Unbound 的 `Hunt_PostProcess`、`Hunt_Embers`。沒有新增 Directional Light。
 - **佈景子關卡 `L_Hunt_Art`**：使用 Fab 的 `Inferno_World_Free`，不進版控。加入這個子關卡後，`Tools/verify.py` 不再載入 `L_Hunt`，只檢查資產。
@@ -420,6 +422,7 @@ VIVE Cosmos 手把在 SteamVR 下會以 OpenXR 的控制器 Profile 送進 UE。
 | 畫面 | 關閉所有藍圖的 PrintString／PrintText 畫面除錯字 |
 | 美術 | 清除大廳裡誤放的雪山巨石、重疊門框和外露的黑色底板；清除射箭關的空殼特效物件；15 個佈景材質補上 Roughness／Metallic |
 | 效能 | 改用 DX11，關閉 Ray Tracing、Substrate 和 SkinCache Shader，目標平台只留 Windows，首次開啟的編譯時間明顯縮短 |
+| 第 4 關 | 移除誤留的第一關計分看板；用 35 塊深色石台補起出口下方、地圖中間的大洞（頂面 Z 1490）。岩漿出局規則先不做 |
 
 ---
 
