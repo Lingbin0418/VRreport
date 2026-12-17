@@ -13,7 +13,7 @@ cd VRreport
 git lfs pull
 ```
 
-用 Unreal Engine 5.8 開啟 `final_exam.uproject`。第一次開啟會建立快取，請等候編輯器完成載入。`Release/VR_Showcase_UE58.zip` 是先前版本的封存檔，請以此分支的專案檔為準。
+用 Unreal Engine 5.8 開啟 `final_exam.uproject`。第一次開啟會建立快取，請等候編輯器完成載入。請使用此分支的專案檔。
 
 ## 快速展示
 

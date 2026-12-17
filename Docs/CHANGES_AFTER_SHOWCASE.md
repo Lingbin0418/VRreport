@@ -10,6 +10,7 @@
 - `L_Cliff` 的初始安全平台指向起點，避免執行時被拉回中間岩台。重生仍會尋找最近可站立的平台。
 - 更新符文移動與射擊、右手武器的輸入資產。映射包含 Vive、Oculus Touch、Valve Index、Mixed Reality 與 PICO 對應項目。
 - 修正驗證工具查詢不存在的 Key 腳位時產生大量警告的問題，並延長斷崖換圖測試等待時間。
+- 移除從舊分支繼承的 `Release/VR_Showcase_UE58.zip`，避免下載到先前版本。此分支以 Unreal 專案檔與 Git LFS 資產交付。
 
 測試範圍與尚需實機確認的項目見 [QA](QA.md)。
 
