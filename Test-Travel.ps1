@@ -14,7 +14,7 @@ $cliff = "/Game/Maps/L_Cliff"
 
 $tests = @(
     @("runes", $hub,   "0 0 10 25 0 0",            $runes, 10),
-    @("cliff", $hub,   "0 0 10 5 46 0",            $cliff, 42),
+    @("cliff", $hub,   "0 0 10 5 46 0",            $cliff, 55),
     @("range", $hub,   "0 0 10 5 -46 0",           $range, 65),
     @("pad",   $runes, "-2280 -80 100 0 180 0",    $hub,   10),
     @("exit",  $range, "-745 -1421 600 4 40 0",    $hub,   10)

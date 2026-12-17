@@ -258,7 +258,7 @@ def check_vr_input_and_ui():
         if gg.get_name() != 'CheckSwitchInput':
             continue
         for node in u.BlueprintGraphEditor.get_graph_editor(gg).list_all_nodes():
-            pin = node.find_input_pin('Key')
+            pin = next((p for p in node.list_input_pins() if str(p.get_pin_name()) == 'Key'), None)
             if pin:
                 switch.add(str(pin.get_pin_value()))
     for pf in profiles:

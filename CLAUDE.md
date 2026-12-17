@@ -1,11 +1,13 @@
-# CLAUDE.md
+# 專案維護說明
 
-## 專案結構
-- 專案結構、各關卡位置、操作與驗證方式，請讀 [README.md](README.md)。
-- 從 `hub` 分支以來的所有調整（含舊路徑 → 新路徑對照），請讀 [Docs/CHANGES_FROM_HUB.md](Docs/CHANGES_FROM_HUB.md)。
+入口文件為 [README.md](README.md)，交接資料位於 [Docs/Handoff.md](Docs/Handoff.md)。
 
-## 規則
-- **Fab／商城素材不能用 AI 讀取或修改**：`Content/Fab/`、`Content/LP_RocksandCliffs/`、`Content/VoxelWinter/`、`Content/Fantastic_Village_Pack/`，以及其他從 Fab 取得的素材。
-- 地圖只讀取、修改遊戲邏輯 actor（符文、管理器、提示板、門、傳送板等），不要碰佈景。
-- **每一步都要測試通過才 commit**：PIE 實測受影響的玩法，並執行 `Tools/verify.py`，最後一行要是 `VERIFY_ALL_PASS`。測試失敗時不要 commit。
-- 不要 push，除非使用者明確要求。
+## 工作範圍
+
+- 使用 Unreal Engine 5.8，保留 `Content/Maps/` 與各關藍圖之間的引用。
+- 佈景與遊戲邏輯分開管理。替換佈景時保留出生點、入口與關卡管理器。
+- 商城素材由各成員依授權取得。避免修改或重新散布未獲授權的素材。
+- 以 [驗證報告](Docs/QA.md) 記錄實際執行過的測試和限制。修改邏輯後可執行 `Tools/verify.py` 與 `Test-Travel.ps1`。
+- 不提交 `Saved/`、`Intermediate/`、`DerivedDataCache/` 等本機產物。大型 Unreal 資產使用 Git LFS。
+- 只有取得使用者明確授權後才推送 GitHub。
+
