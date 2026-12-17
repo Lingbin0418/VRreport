@@ -15,6 +15,8 @@ git lfs pull
 
 用 Unreal Engine 5.8 開啟 `final_exam.uproject`。第一次開啟會建立快取，請等候編輯器完成載入。請使用此分支的專案檔。
 
+也可取得 `Release/1217_VR_Showcase_UE58.zip`。解壓縮到有足夠空間的資料夾後，開啟根目錄的 `final_exam.uproject`。封存檔使用 Git LFS，透過 Git 下載時請先執行 `git lfs pull`。
+
 ## 快速展示
 
 1. 開啟 `Content/Maps/L_Hub`，按 Play。
