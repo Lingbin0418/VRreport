@@ -42,3 +42,9 @@
 
 詳細自動化結果見 [QA](QA.md)。
 
+## VR 輸入與除錯顯示
+
+- OpenXR 只會注入 Input Action，不會送出按鍵事件。藍圖裡的 `WasInputKeyJustPressed` 或按鍵節點收不到手把輸入，VR 操作一律透過 Input Action，且所屬 IMC 要列在 `DefaultInput.ini` 的 `DefaultMappingContexts`。
+- 扳機動作使用 Axis1D，門檻 0.5 設在 Input Action。按住型動作用 `Down`。`Pressed` 只成立一幀，會立刻觸發 `Completed` 並把箭射出，只適合切換箭種這類單次動作。
+- 同一隻手、同一種控制器的 Modifier 會合併套用，因此搖桿移動只綁 2D Axis，不要再加 X、Y。
+- 視野左上方的小字顯示扳機狀態與鎖定數。要關閉時，取消 `Content/Shared/Player/BP_InputDebug` 的 `bShowInputDebug`。

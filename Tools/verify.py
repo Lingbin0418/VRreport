@@ -247,12 +247,39 @@ def check_vr_input_and_ui():
     # Step 6.8: UE 5.8 OpenXR has no dedicated Vive Cosmos profile; SteamVR hands the Cosmos
     # controllers to the game through one of these profiles, so every one of them must carry
     # Level 4's shoot (IA_Draw, right trigger) and arrow switch (left trigger) bindings.
-    profiles = ('Vive', 'OculusTouch', 'ValveIndex', 'MixedReality')
-    shoot = set()
-    for m in u.load_asset('/Game/Shared/Player/IMC_Gaze').default_key_mappings.mappings:
-        if m.action and m.action.get_name() == 'IA_Draw':
-            shoot.add(m.key.export_text())
-    switch = set()
+    # OpenXR only injects Input Actions (it never sends key events), so the arrow switch must be
+    # bound through IA_HuntKeys, and the analog trigger threshold must live in the action itself.
+    profiles = ('Vive', 'OculusTouch', 'ValveIndex', 'MixedReality', 'PICO')
+    imcs = {n: [(m.action.get_name(), m.key.export_text()) for m in u.load_asset(p + n).default_key_mappings.mappings if m.action]
+            for p, n in (('/Game/Shared/Player/', 'IMC_Gaze'), ('/Game/Runes/Input/', 'IMC_Runes'),
+                         ('/Game/XRFramework/Input/', 'IMC_Default'), ('/Game/XRFramework/Input/', 'IMC_Hands'),
+                         ('/Game/XRFramework/Input/', 'IMC_Menu'), ('/Game/XRFramework/Input/', 'IMC_Weapon_Left'),
+                         ('/Game/XRFramework/Input/', 'IMC_Weapon_Right'))}
+    def keys(imc, act): return [k for a, k in imcs[imc] if a == act]
+    touch = [(n, a, k) for n, ms in imcs.items() for a, k in ms if 'Trigger_Touch' in k]
+    assert not touch, f'Trigger Touch must not be bound: {touch}'
+    shoot, switch = keys('IMC_Gaze', 'IA_Draw'), keys('IMC_Gaze', 'IA_HuntKeys')
+    for pf in profiles:
+        for imc, act in (('IMC_Gaze', 'IA_Draw'), ('IMC_Runes', 'IA_RuneDraw'), ('IMC_Weapon_Right', 'IA_Shoot_Right')):
+            assert any(pf + '_Right_Trigger' in k for k in keys(imc, act)), f'{act} not bound for {pf}: {keys(imc, act)}'
+        assert any(pf + '_Left_Trigger' in k for k in switch), f'Arrow switch (left trigger) not bound for {pf}: {switch}'
+    for k in ('Vive_Right_Trackpad_Click', 'OculusTouch_Right_A_Click'):
+        assert any(k in s for s in switch), f'Arrow switch lost key {k}: {switch}'
+    move = keys('IMC_Runes', 'IA_RuneMove')
+    for k in ('Vive_Left_Trackpad_2D', 'OculusTouch_Left_Thumbstick_2D'):
+        assert any(k in s for s in move), f'Rune move lost {k}: {move}'
+    turn = keys('IMC_Default', 'IA_Turn')
+    for k in ('Vive_Left_Trackpad_X', 'OculusTouch_Left_Thumbstick_X'):
+        assert any(k in s for s in turn), f'Turn lost {k}: {turn}'
+    # Hold-to-lock: an InputTriggerDown keeps the action alive while held (Pressed would release after one frame)
+    for path, trig in (('/Game/Shared/Player/IA_Draw', 'InputTriggerDown'), ('/Game/Runes/Input/IA_RuneDraw', 'InputTriggerDown'),
+                       ('/Game/XRFramework/Input/Actions/IA_Shoot_Right', 'InputTriggerDown'),
+                       ('/Game/Shared/Player/IA_HuntKeys', 'InputTriggerPressed')):
+        act = u.load_asset(path)
+        ts = list(act.get_editor_property('triggers'))
+        assert act.get_editor_property('value_type') == u.InputActionValueType.AXIS1D, f'{path} must be Axis1D'
+        assert len(ts) == 1 and ts[0].get_class().get_name() == trig and abs(ts[0].get_editor_property('actuation_threshold') - 0.5) < 0.01, f'Bad triggers on {path}: {ts}'
+    switch_keys = set()
     director = u.load_asset('/Game/Hunt/Blueprints/BP_HuntDirector')
     for gg in B.list_graphs(director):
         if gg.get_name() != 'CheckSwitchInput':
@@ -260,12 +287,10 @@ def check_vr_input_and_ui():
         for node in u.BlueprintGraphEditor.get_graph_editor(gg).list_all_nodes():
             pin = next((p for p in node.list_input_pins() if str(p.get_pin_name()) == 'Key'), None)
             if pin:
-                switch.add(str(pin.get_pin_value()))
-    for pf in profiles:
-        assert any(pf + '_Right_Trigger' in k for k in shoot), f'Shoot not bound for {pf}: {sorted(shoot)}'
-        assert any(pf + '_Left_Trigger' in k for k in switch), f'Arrow switch (left trigger) not bound for {pf}: {sorted(switch)}'
-    for k in ('Q', 'RightMouseButton', 'Vive_Right_Trackpad_Click', 'OculusTouch_Right_A_Click'):
-        assert any(k in s for s in switch), f'Arrow switch lost key {k}: {sorted(switch)}'
+                switch_keys.add(str(pin.get_pin_value()))
+    for k in ('Q', 'RightMouseButton'):
+        assert any(k in s for s in switch_keys), f'Arrow switch lost desktop key {k}: {sorted(switch_keys)}'
+    assert u.load_asset('/Game/Shared/Player/BP_InputDebug') and u.load_asset('/Game/Shared/Player/WBP_InputDebug'), 'Missing VR input debug panel'
     # Step 6.12: Level 4 HUD is a World Space widget the director keeps in front of the camera
     hud = u.load_asset('/Game/Hunt/Blueprints/BP_HuntDirector').generated_class()
     d = u.get_default_object(hud)
