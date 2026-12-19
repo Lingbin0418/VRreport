@@ -1,5 +1,7 @@
 # 終末地 VR｜四關整合專案
 
+1219 測試分支 = 1217（596573e）+ VR 輸入修正：扳機按住才鎖定、放開才射出；補齊 Vive Wand 和 Oculus Touch（Cosmos／Focus 3）的綁定；第 4 關左扳機切換箭種；第 2 關支援 Vive 觸控板移動；視野左上角有扳機狀態的除錯小字。尚未用頭顯實測，請用 VIVE 2016／Cosmos／Focus 3 測試後回報。
+
 使用 Unreal Engine 5.8 開啟 `final_exam.uproject`。專案包含村莊大廳、射箭、符文、斷崖及狩獵關卡。預設從 `L_Hub` 啟動。
 
 ## 取得專案
