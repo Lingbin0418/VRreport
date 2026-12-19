@@ -1,0 +1,16 @@
+1219_VR_Showcase_UE58.zip
+
+打包自：1219 分支 commit c81e35c1fb03b2bfe6213f1f4fe4f97589ef25bf
+打包日期：2026-12-19
+檔案數：421
+ZIP 大小：94,245,911 bytes（89.9 MiB）
+解壓後大小：152,128,795 bytes（145.1 MiB）
+SHA-256：44c4f8623e92071a04d2ecd2dca9e6fbbacd456680aba3c175a51eba4dd66f65
+
+內容
+- 完整 Unreal Engine 5.8 專案。解壓縮後開啟根目錄的 final_exam.uproject，預設從 L_Hub 啟動。
+- 村莊大廳與四關：射箭、符文、斷崖、狩獵，含第 4 關佈景（L_Hunt_Art、Inferno_World_Free）。
+- VR 輸入修正：按住扳機才鎖定、放開才射出，補齊 Vive Wand 與 Oculus Touch（Cosmos／Focus 3）的綁定。
+- 不含 .git、Release 資料夾、快取與本機 MCP 設定。
+
+VR 輸入尚未用頭顯實測。
